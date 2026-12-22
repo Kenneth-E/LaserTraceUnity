@@ -1,0 +1,77 @@
+using UnityEngine;
+
+namespace LaserTrace.Presentation
+{
+    /// <summary>One walkable area of the facility: used for the map, for "have I been here", and for keeping a saved position sane.</summary>
+    public sealed class StoryRoom
+    {
+        public readonly string Id;
+        public readonly Rect Bounds;
+        public readonly Color Tint;
+
+        public StoryRoom(string id, float xMin, float yMin, float xMax, float yMax, Color tint)
+        {
+            Id = id;
+            Bounds = Rect.MinMaxRect(xMin, yMin, xMax, yMax);
+            Tint = tint;
+        }
+    }
+
+    /// <summary>The facility's rooms, one entry per walkable rectangle. Zones share a tint so they read at a glance on the map.</summary>
+    public static class StoryRooms
+    {
+        public static readonly Color EntranceTint = new Color(1f, 0.82f, 0.60f, 1f);
+        public static readonly Color HubTint = new Color(0.80f, 0.88f, 1f, 1f);
+        public static readonly Color MirrorTint = new Color(0.30f, 0.75f, 0.95f, 1f);
+        public static readonly Color RelayTint = new Color(0.95f, 0.50f, 0.80f, 1f);
+        public static readonly Color ClockworkTint = new Color(1f, 0.70f, 0.30f, 1f);
+        public static readonly Color TowerTint = new Color(0.40f, 1f, 0.90f, 1f);
+        public static readonly Color VaultTint = new Color(0.72f, 0.55f, 1f, 1f);
+
+        public static readonly StoryRoom[] All =
+        {
+            new StoryRoom("entrance", -5f, -11f, 5f, -1f, EntranceTint),
+            new StoryRoom("vault", 5f, -12f, 13.5f, -6.5f, VaultTint),
+            new StoryRoom("corridor", -2f, -1.5f, 2f, 3f, HubTint),
+            new StoryRoom("hub", -6f, 0f, 6f, 12f, HubTint),
+            new StoryRoom("west_corridor", -11f, 4f, 0f, 8f, MirrorTint),
+            new StoryRoom("mirror_1", -21f, 1f, -11f, 11f, MirrorTint),
+            new StoryRoom("mirror_corridor_2", -26f, 4f, -21f, 8f, MirrorTint),
+            new StoryRoom("mirror_2", -34f, 1f, -24f, 11f, MirrorTint),
+            new StoryRoom("mirror_corridor_3", -39f, 4f, -34f, 8f, MirrorTint),
+            new StoryRoom("mirror_3", -48f, 0f, -36f, 12f, MirrorTint),
+            new StoryRoom("east_corridor", 0f, 4f, 11f, 8f, HubTint),
+            new StoryRoom("relay", 11f, 6f, 21f, 16f, RelayTint),
+            new StoryRoom("clockwork", 11f, -4f, 21f, 6f, ClockworkTint),
+            new StoryRoom("tower_corridor", -2f, 12f, 2f, 17f, TowerTint),
+            new StoryRoom("tower", -6f, 16f, 6f, 28f, TowerTint)
+        };
+
+        /// <summary>The first room containing the point, or null when it is outside the facility.</summary>
+        public static StoryRoom At(Vector2 point)
+        {
+            foreach (StoryRoom room in All)
+                if (room.Bounds.Contains(point)) return room;
+            return null;
+        }
+
+        public static bool Contains(Vector2 point)
+        {
+            return At(point) != null;
+        }
+
+        /// <summary>Bounding box of the whole facility (for fitting the map).</summary>
+        public static Rect Extent()
+        {
+            Rect r = All[0].Bounds;
+            foreach (StoryRoom room in All)
+            {
+                r.xMin = Mathf.Min(r.xMin, room.Bounds.xMin);
+                r.yMin = Mathf.Min(r.yMin, room.Bounds.yMin);
+                r.xMax = Mathf.Max(r.xMax, room.Bounds.xMax);
+                r.yMax = Mathf.Max(r.yMax, room.Bounds.yMax);
+            }
+            return r;
+        }
+    }
+}

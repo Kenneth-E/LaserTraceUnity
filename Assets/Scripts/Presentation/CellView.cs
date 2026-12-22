@@ -1,0 +1,266 @@
+using System.Collections;
+using LaserTrace.Core;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace LaserTrace.Presentation
+{
+    public enum CellMark
+    {
+        None,
+        /// <summary>An exit of the puzzle (shown after answering).</summary>
+        Exit,
+        /// <summary>A cell the player picked that is not an exit.</summary>
+        Wrong
+    }
+
+    /// <summary>One square of the board: background, optional object sprite, and a highlight frame. Created by <see cref="BoardView"/>.</summary>
+    public sealed class CellView : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
+    {
+        private BoardView _owner;
+        private Image _background;
+        private Image _object;
+        private Image _frame;
+        private Image _badge;
+        private bool _selectable;
+        private bool _target;
+        private bool _selected;
+        private bool _hint;
+        private bool _hover;
+        private CellMark _mark;
+        private bool _activated;
+        private int _teleporterIndex;
+        private float _angle;
+        private float _angleTarget;
+        private bool _rotating;
+        private Coroutine _pulse;
+
+        public Pos Position { get; private set; }
+        public CellType Type { get; private set; }
+        public bool IsRotatable { get { return Type.IsRotatable(); } }
+        public float ObjectAngle { get { return _angleTarget; } }
+        public bool IsActivated { get { return _activated; } }
+
+        public static CellView Create(BoardView owner, RectTransform parent, Pos position, Cell cell, PuzzleGrid grid, float size)
+        {
+            RectTransform root = UiFactory.Create("Cell_" + position.Row + "_" + position.Col, parent);
+            UiFactory.Place(root, new Vector2(0f, 1f),
+                new Vector2((position.Col + 0.5f) * size, -(position.Row + 0.5f) * size), new Vector2(size - 4f, size - 4f));
+
+            var view = root.gameObject.AddComponent<CellView>();
+            view.Build(owner, position, cell, grid, size);
+            return view;
+        }
+
+        private void Build(BoardView owner, Pos position, Cell cell, PuzzleGrid grid, float size)
+        {
+            _owner = owner;
+            Position = position;
+            Type = cell.Type;
+
+            bool isEdge = grid.IsEdge(position);
+            bool isCorner = grid.IsCorner(position);
+            bool isEntry = position == grid.Entry;
+            // Corners can be tapped, like the original (they are simply never right).
+            _selectable = isEdge && !isEntry;
+
+            _teleporterIndex = cell.TeleporterIndex;
+
+            // Floor: the original floor tiles when available (corners were never drawn, so they stay dark), else flat colours.
+            Sprite floor = isCorner ? null : ObjectVisuals.FloorSprite(isEdge);
+            Color background;
+            if (floor != null) background = Color.white;
+            else if (isCorner) background = Theme.CellCorner;
+            else if (isEntry && !ObjectVisuals.UseTileArt) background = Theme.CellEntry;
+            else background = isEdge ? Theme.CellEdge : Theme.Cell;
+            _background = UiFactory.AddImage((RectTransform)transform, background, floor, true);
+
+            RectTransform objectRect = UiFactory.Create("Object", transform);
+            float objectSize = (size - 4f) * ObjectVisuals.ObjectScale;
+            UiFactory.Place(objectRect, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(objectSize, objectSize));
+            _object = UiFactory.AddImage(objectRect, Color.white);
+            _object.enabled = false;
+
+            RectTransform frameRect = UiFactory.Stretch(UiFactory.Create("Frame", transform), 0f);
+            _frame = UiFactory.AddImage(frameRect, Color.clear, ProceduralSprites.Frame);
+            _frame.enabled = false;
+
+            // Small "rotate me" mark in the corner for pieces the player can turn (Route it). Hidden by default.
+            float badge = Mathf.Max(14f, size * 0.26f);
+            RectTransform badgeRect = UiFactory.Place(UiFactory.Create("Badge", transform), new Vector2(1f, 1f),
+                new Vector2(-badge * 0.55f, -badge * 0.55f), new Vector2(badge, badge));
+            _badge = UiFactory.AddImage(badgeRect, new Color(1f, 1f, 1f, 0.9f), ProceduralSprites.Rotator);
+            _badge.enabled = false;
+
+            if (isEntry)
+            {
+                _object.enabled = true;
+                _object.sprite = ObjectVisuals.EntrySprite();
+                _object.color = ObjectVisuals.EntryTint();
+                _angle = _angleTarget = -90f * ObjectVisuals.EntryTurns(grid.EntryDirection);
+            }
+            else if (ObjectVisuals.IsDrawn(cell.Type))
+            {
+                _object.enabled = true;
+                _object.sprite = ObjectVisuals.SpriteFor(cell.Type, cell.TeleporterIndex, false);
+                _object.color = ObjectVisuals.TintFor(cell.Type, cell.TeleporterIndex);
+                _angle = _angleTarget = -90f * ObjectVisuals.QuarterTurns(cell.Type, cell.Orientation);
+            }
+            _object.rectTransform.localEulerAngles = new Vector3(0f, 0f, _angle);
+        }
+
+        // ------------------------------------------------------------------ state
+
+        public void SetSelected(bool selected)
+        {
+            _selected = selected;
+            RefreshFrame();
+        }
+
+        public void SetHint(bool hint)
+        {
+            _hint = hint;
+            RefreshFrame();
+        }
+
+        public void SetMark(CellMark mark)
+        {
+            _mark = mark;
+            RefreshFrame();
+        }
+
+        /// <summary>Marks a cell the laser must reach (Route it): a pulsing orange frame.</summary>
+        public void SetTarget(bool target)
+        {
+            _target = target;
+            RefreshFrame();
+        }
+
+        /// <summary>Shows the small rotate badge on pieces the player can tap.</summary>
+        public void SetTappable(bool tappable)
+        {
+            _badge.enabled = tappable;
+        }
+
+        public bool IsTarget { get { return _target; } }
+        public bool HasBadge { get { return _badge.enabled; } }
+
+        public void SetActivated(bool activated)
+        {
+            if (Type != CellType.ActivatedBumper || _activated == activated) return;
+            _activated = activated;
+            _object.sprite = ObjectVisuals.SpriteFor(Type, _teleporterIndex, activated);
+        }
+
+        /// <summary>Pulses the hint frame (called every frame by the board).</summary>
+        public void SetHintPulse(float alpha)
+        {
+            if (_hint && _mark == CellMark.None && !_selected) _frame.color = new Color(Theme.Cyan.r, Theme.Cyan.g, Theme.Cyan.b, alpha);
+            else if (_target && _mark == CellMark.None && !_selected) _frame.color = new Color(Theme.Orange.r, Theme.Orange.g, Theme.Orange.b, alpha);
+        }
+
+        private void RefreshFrame()
+        {
+            Color color;
+            if (_mark == CellMark.Exit) color = Theme.Green;
+            else if (_mark == CellMark.Wrong) color = Theme.Red;
+            else if (_selected) color = Theme.Yellow;
+            else if (_hint) color = Theme.Cyan;
+            else if (_target) color = Theme.Orange;
+            else if (_hover && _owner != null && _owner.IsClickable(this)) color = new Color(1f, 1f, 1f, 0.35f);
+            else
+            {
+                _frame.enabled = false;
+                return;
+            }
+            _frame.enabled = true;
+            _frame.color = color;
+        }
+
+        // ------------------------------------------------------------------ animation
+
+        public void Pulse()
+        {
+            if (!_object.enabled || !isActiveAndEnabled) return;
+            if (_pulse != null) StopCoroutine(_pulse);
+            _pulse = StartCoroutine(PulseRoutine());
+        }
+
+        private IEnumerator PulseRoutine()
+        {
+            RectTransform rt = _object.rectTransform;
+            const float up = 0.07f, down = 0.14f;
+            for (float t = 0f; t < up; t += Time.deltaTime)
+            {
+                rt.localScale = Vector3.one * Mathf.Lerp(1f, 1.3f, t / up);
+                yield return null;
+            }
+            for (float t = 0f; t < down; t += Time.deltaTime)
+            {
+                rt.localScale = Vector3.one * Mathf.Lerp(1.3f, 1f, t / down);
+                yield return null;
+            }
+            rt.localScale = Vector3.one;
+            _pulse = null;
+        }
+
+        /// <summary>Spins the object 90 degrees clockwise (rotator button effect).</summary>
+        public void RotateClockwise()
+        {
+            if (!_object.enabled) return;
+            _angleTarget -= 90f;
+            if (!_rotating && isActiveAndEnabled) StartCoroutine(RotateRoutine());
+            else if (!isActiveAndEnabled) _object.rectTransform.localEulerAngles = new Vector3(0f, 0f, _angleTarget);
+        }
+
+        /// <summary>Spins the object 90 degrees counter-clockwise (counter-rotator button effect).</summary>
+        public void RotateCounterClockwise()
+        {
+            if (!_object.enabled) return;
+            _angleTarget += 90f;
+            if (!_rotating && isActiveAndEnabled) StartCoroutine(RotateRoutine());
+            else if (!isActiveAndEnabled) _object.rectTransform.localEulerAngles = new Vector3(0f, 0f, _angleTarget);
+        }
+
+        private IEnumerator RotateRoutine()
+        {
+            _rotating = true;
+            while (!Mathf.Approximately(_angle, _angleTarget))
+            {
+                _angle = Mathf.MoveTowards(_angle, _angleTarget, 720f * Time.deltaTime);
+                _object.rectTransform.localEulerAngles = new Vector3(0f, 0f, _angle);
+                yield return null;
+            }
+            _rotating = false;
+        }
+
+        // ------------------------------------------------------------------ pointer events
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (_owner != null) _owner.NotifyCellClicked(this);
+        }
+
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            _hover = true;
+            RefreshFrame();
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            _hover = false;
+            RefreshFrame();
+        }
+
+        /// <summary>True for edge cells the player may pick as an answer (not the entry).</summary>
+        public bool IsSelectable { get { return _selectable; } }
+
+        /// <summary>Re-evaluates the hover highlight (after the board's clickable rules change).</summary>
+        public void RefreshHighlight()
+        {
+            RefreshFrame();
+        }
+    }
+}

@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8055a93bdcc97ff42be1165b2a98b848, type: 3}
+  m_Name: H1
+  m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
+  kind: 2
+  note: 'PLACEHOLDER. BRANCH panel in the Hub: three X exits, any one solves it.
+    Exit order is top-to-bottom, left-to-right: (2,5) opens the EAST wing, (4,0)
+    opens the WEST wing, (4,5) opens the secret VAULT. Choosing one closes the other
+    two; replay the panel to switch.'
+  rows:
+  - . . E . . .
+  - . . . . . .
+  - . \ / . . X
+  - . . . . . .
+  - X \ . . . X
+  - . . . . . .

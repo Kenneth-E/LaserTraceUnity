@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa72eb09d0a093b44ae220aa8a1469d6, type: 3}
+  m_Name: GameAssets
+  m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.GameAssets
+  cellCenter: {fileID: 21300000, guid: 052af8d227dbc404488853eae993d04f, type: 3}
+  cellEdge: {fileID: 21300000, guid: 2f5bd040bea840f429af18e58e0e1f9e, type: 3}
+  cellStart: {fileID: 21300000, guid: 19d04b01fad9db645a4d468ad8248951, type: 3}
+  bumper: {fileID: 21300000, guid: a89ddec9b78e7a148bf517f8d488f17f, type: 3}
+  activatedBumperInactive: {fileID: 21300000, guid: afdab10fd3bb3d946a136a86f157e4f9, type: 3}
+  activatedBumperActive: {fileID: 21300000, guid: a480f6016fdcff44cbf38009a429146d, type: 3}
+  directionalBumper: {fileID: 21300000, guid: 6e70f6d8a1055eb429dff84f82bcb93b, type: 3}
+  triangleBumper: {fileID: 21300000, guid: c2f68ff0c670bfa4ba3a3a7dc171883f, type: 3}
+  tunnel: {fileID: 21300000, guid: d68ad5c5158b7834ab09eba8c18722d3, type: 3}
+  rotator: {fileID: 21300000, guid: 65097b4389b61a149a478bc6a92d69c6, type: 3}
+  counterRotator: {fileID: 21300000, guid: 3d579269fe476af428acdcfefe93eb7f, type: 3}
+  splitter: {fileID: 21300000, guid: 378692bc03b5c794589c98d756407e65, type: 3}
+  wall: {fileID: 21300000, guid: c9fc67f32719d804f99f96b770cafda4, type: 3}
+  teleporters:
+  - {fileID: 21300000, guid: 5dcf9776d2fade64c8311c8dabe206cb, type: 3}
+  - {fileID: 21300000, guid: 1b452501bad57b14cb101159f8fc8923, type: 3}
+  - {fileID: 21300000, guid: 9e4f101ceb4759547b146b9c2a29ec1d, type: 3}
+  - {fileID: 21300000, guid: c115f1b872bb08f42ba07ba7630bdeb5, type: 3}
+  - {fileID: 21300000, guid: 9cc0fc4e39d4af0438654f16d2a91c35, type: 3}
+  synthNotes:
+  - {fileID: 8300000, guid: cf29fffb4333fe54ca9d2e5d65331aa1, type: 3}
+  - {fileID: 8300000, guid: e1210bd0bd16f0f439c46b1833964379, type: 3}
+  - {fileID: 8300000, guid: c81e359c62fd16e4b8115c5611993e80, type: 3}
+  - {fileID: 8300000, guid: 5d3cfbf4af912604b8fb8e3268edc57f, type: 3}
+  - {fileID: 8300000, guid: 55d480e70ef338146a2699d241e523c7, type: 3}
+  - {fileID: 8300000, guid: 952afb897a268284aa97ad35606b9961, type: 3}
+  - {fileID: 8300000, guid: 19b47d08657d5594bad0aa72ed9a9b4d, type: 3}
+  - {fileID: 8300000, guid: ffff551aeaa2d114089599c63b86d4cf, type: 3}
+  - {fileID: 8300000, guid: 4d197ced3f31d7b4088ffce8ba3bb27b, type: 3}
+  - {fileID: 8300000, guid: f6a7f4f55fe3d5844b900d6c5c3a4c0f, type: 3}
+  - {fileID: 8300000, guid: f51c7622ac5a5e9429bb02baeb389a3a, type: 3}
+  - {fileID: 8300000, guid: 1cdf086fc4c620340976f41fc7ecf945, type: 3}
+  - {fileID: 8300000, guid: 5f328df81e14a37458f2a5a94b449983, type: 3}
