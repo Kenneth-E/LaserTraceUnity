@@ -1,0 +1,1108 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using LaserTrace.Core;
+using LaserTrace.Presentation;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.UI;
+
+namespace LaserTrace.EditorTools
+{
+    /// <summary>
+    /// Builds the three MVP scenes (Boot, Menu, Game) from code: <b>LaserTrace > Build MVP Scenes</b>.
+    /// Re-running it regenerates the scenes from scratch, so tweak the layout here (or edit the scenes and stop re-running it).
+    /// Headless: <c>Unity -batchmode -projectPath ... -executeMethod LaserTrace.EditorTools.LaserTraceSceneBuilder.BuildAllBatch -quit</c>
+    /// </summary>
+    public static class LaserTraceSceneBuilder
+    {
+        private const string ScenesFolder = "Assets/Scenes";
+        private const string BootPath = ScenesFolder + "/Boot.unity";
+        private const string MenuPath = ScenesFolder + "/Menu.unity";
+        private const string FacilityPath = ScenesFolder + "/Facility.unity";
+        private const string GamePath = ScenesFolder + "/Game.unity";
+        private const string PuzzlesFolder = "Assets/Levels/StoryPuzzles";
+        private const string FontPath = "Assets/Art/Fonts/VCR_OSD_MONO.ttf";
+        private const string LevelsPath = "Assets/Levels/grids.json";
+        private const string InputActionsPath = "Assets/InputSystem_Actions.inputactions";
+        private const string SpritesFolder = "Assets/Art/Sprites";
+        private const string NotesFolder = "Assets/Audio/SynthNotes";
+        private const string GameAssetsPath = "Assets/Resources/GameAssets.asset";
+
+        // Ascending pitch, exactly the order the original app played them in.
+        private static readonly string[] NoteNames =
+        {
+            "C3_Synth", "C3_Sharp_Synth", "D3_Synth", "D3_Sharp_Synth", "E3_Synth", "F3_Synth", "F3_Sharp_Synth",
+            "G3_Synth", "G3_Sharp_Synth", "A3_Synth", "A3_Sharp_Synth", "B3_Synth", "C4_Synth"
+        };
+
+        private static readonly Vector2 Center = new Vector2(0.5f, 0.5f);
+
+        [MenuItem("LaserTrace/Build MVP Scenes")]
+        public static void BuildAllMenu()
+        {
+            bool exists = File.Exists(BootPath) || File.Exists(MenuPath) || File.Exists(GamePath);
+            if (exists && !EditorUtility.DisplayDialog("Build MVP scenes",
+                    "This regenerates Boot, Menu and Game from scratch and overwrites any edits you made to them. Continue?", "Rebuild", "Cancel"))
+                return;
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            BuildAll();
+            EditorUtility.DisplayDialog("Build MVP scenes", "Done. Open Assets/Scenes/Boot.unity and press Play.", "OK");
+        }
+
+        [MenuItem("LaserTrace/Rebuild Game Assets")]
+        public static void RebuildGameAssetsMenu()
+        {
+            AssetDatabase.Refresh();
+            BuildGameAssets();
+            EditorUtility.DisplayDialog("Game assets", "Sprites and sounds are wired into Resources/GameAssets.", "OK");
+        }
+
+        /// <summary>Batch-mode entry point (no dialogs).</summary>
+        public static void BuildAllBatch()
+        {
+            BuildAll();
+        }
+
+        public static void BuildAll()
+        {
+            Directory.CreateDirectory(ScenesFolder);
+            AssetDatabase.Refresh();
+
+            Font font = AssetDatabase.LoadAssetAtPath<Font>(FontPath);
+            if (font == null)
+            {
+                Debug.LogWarning("Font not found at " + FontPath + "; using Unity's built-in font.");
+                font = UiFactory.FallbackFont();
+            }
+
+            var levels = AssetDatabase.LoadAssetAtPath<TextAsset>(LevelsPath);
+            if (levels == null) throw new FileNotFoundException("Level data not found at " + LevelsPath);
+
+            BuildGameAssets();
+            BuildBoot(font, levels);
+            BuildMenu(font);
+            BuildFacility(font);
+            BuildGame(font);
+
+            EditorBuildSettings.scenes = new[]
+            {
+                new EditorBuildSettingsScene(BootPath, true),
+                new EditorBuildSettingsScene(MenuPath, true),
+                new EditorBuildSettingsScene(FacilityPath, true),
+                new EditorBuildSettingsScene(GamePath, true)
+            };
+            AssetDatabase.SaveAssets();
+            Debug.Log("LaserTrace: built Boot, Menu and Game scenes.");
+        }
+
+        // ------------------------------------------------------------------ art and sound
+
+        /// <summary>Makes the ported PNGs import as sprites, then (re)builds Resources/GameAssets pointing at sprites and sounds.</summary>
+        private static void BuildGameAssets()
+        {
+            ConfigureSprites();
+
+            Directory.CreateDirectory("Assets/Resources");
+            var assets = AssetDatabase.LoadAssetAtPath<GameAssets>(GameAssetsPath);
+            if (assets == null)
+            {
+                assets = ScriptableObject.CreateInstance<GameAssets>();
+                AssetDatabase.CreateAsset(assets, GameAssetsPath);
+            }
+
+            assets.cellCenter = LoadSprite("Grid_Cell_Center");
+            assets.cellEdge = LoadSprite("Grid_Cell_Edge");
+            assets.cellStart = LoadSprite("Grid_Cell_Start");
+            assets.bumper = LoadSprite("Bumper");
+            assets.activatedBumperInactive = LoadSprite("Activated_Bumper_1");
+            assets.activatedBumperActive = LoadSprite("Activated_Bumper_2");
+            assets.directionalBumper = LoadSprite("Directional_Bumper");
+            assets.triangleBumper = LoadSprite("Triangle_Bumper");
+            assets.tunnel = LoadSprite("Tunnel");
+            assets.rotator = LoadSprite("Rotator");
+            assets.counterRotator = LoadSprite("Rotator_Counter");
+            assets.splitter = LoadSprite("Splitter");
+            assets.wall = LoadSprite("Wall");
+            assets.teleporters = new[]
+            {
+                LoadSprite("Teleporter_One"), LoadSprite("Teleporter_Two"), LoadSprite("Teleporter_Three"),
+                LoadSprite("Teleporter_Four"), LoadSprite("Teleporter_Five")
+            };
+
+            assets.synthNotes = new AudioClip[NoteNames.Length];
+            for (int i = 0; i < NoteNames.Length; i++)
+            {
+                string path = NotesFolder + "/" + NoteNames[i] + ".mp3";
+                assets.synthNotes[i] = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                if (assets.synthNotes[i] == null) throw new FileNotFoundException("Missing sound " + path);
+            }
+
+            EditorUtility.SetDirty(assets);
+            AssetDatabase.SaveAssets();
+            Debug.Log("LaserTrace: game assets ready (tile art: " + assets.HasTileArt + ", notes: " + assets.synthNotes.Length + ").");
+        }
+
+        private static void ConfigureSprites()
+        {
+            foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { SpritesFolder }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (importer == null) continue;
+
+                bool changed = false;
+                if (importer.textureType != TextureImporterType.Sprite) { importer.textureType = TextureImporterType.Sprite; changed = true; }
+                if (importer.spriteImportMode != SpriteImportMode.Single) { importer.spriteImportMode = SpriteImportMode.Single; changed = true; }
+                if (importer.mipmapEnabled) { importer.mipmapEnabled = false; changed = true; }
+                if (!importer.alphaIsTransparency) { importer.alphaIsTransparency = true; changed = true; }
+                if (importer.filterMode != FilterMode.Bilinear) { importer.filterMode = FilterMode.Bilinear; changed = true; }
+                if (path.Contains("Env_Floor") || path.Contains("Env_Wall") || path.Contains("Env_Door") || path.Contains("Env_Cable"))
+                {
+                    var settings = new TextureImporterSettings();
+                    importer.ReadTextureSettings(settings);
+                    settings.spriteMeshType = SpriteMeshType.FullRect;
+                    settings.wrapMode = TextureWrapMode.Repeat;
+                    importer.SetTextureSettings(settings);
+                    importer.wrapMode = TextureWrapMode.Repeat;
+                    importer.filterMode = FilterMode.Point;
+                    changed = true;
+                }
+                if (changed) importer.SaveAndReimport();
+            }
+        }
+
+        private static Sprite LoadSprite(string name)
+        {
+            string path = SpritesFolder + "/" + name + ".png";
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (sprite == null) throw new FileNotFoundException("Missing sprite " + path + " (is it imported as a Sprite?)");
+            return sprite;
+        }
+
+        // ------------------------------------------------------------------ Boot
+
+        private static void BuildBoot(Font font, TextAsset levels)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            MakeCamera();
+            Canvas canvas = MakeCanvas();
+
+            Text status = UiFactory.Label(canvas.transform, "StatusText", "LOADING...", 56, Theme.Yellow, font, Center, Vector2.zero, new Vector2(1600f, 300f), TextAnchor.MiddleCenter, true);
+
+            var boot = new GameObject("Boot").AddComponent<BootController>();
+            Wire(boot, "levelData", levels);
+            Wire(boot, "statusText", status);
+
+            EditorSceneManager.SaveScene(scene, BootPath);
+        }
+
+        // ------------------------------------------------------------------ Menu
+
+        private static void BuildMenu(Font font)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            MakeCamera();
+            Canvas canvas = MakeCanvas();
+            MakeEventSystem();
+
+            // ---- main panel
+            RectTransform main = UiFactory.Stretch(UiFactory.Create("MainPanel", canvas.transform));
+
+            Text title = UiFactory.Label(main, "Title", "LASER TRACE", 150, Theme.Yellow, font, Center, new Vector2(0f, 320f), new Vector2(1700f, 200f));
+            UiFactory.AddGlow(title, new Color(1f, 0.5f, 0.1f, 0.7f));
+            UiFactory.Label(main, "Subtitle", "FOLLOW THE BEAM.  FIND THE EXIT.", 40, Theme.Cyan, font, Center, new Vector2(0f, 200f), new Vector2(1500f, 60f));
+
+            Text lStory, l1, l2, l3, l4, lr;
+            Button story = UiFactory.MakeButton(main, "StoryButton", "EXPLORE FACILITY", font, 52, Theme.ButtonGreen, Center, new Vector2(0f, 95f), new Vector2(640f, 105f), out lStory);
+            UiFactory.AddGlow(lStory, new Color(0.2f, 1f, 0.6f, 0.5f));
+            Button campaign = UiFactory.MakeButton(main, "CampaignButton", "CAMPAIGN", font, 36, Theme.ButtonBlue, Center, new Vector2(-165f, -15f), new Vector2(300f, 75f), out l1);
+            Button route = UiFactory.MakeButton(main, "RouteButton", "ROUTE IT", font, 36, new Color(0.45f, 0.20f, 0.60f, 1f), Center, new Vector2(165f, -15f), new Vector2(300f, 75f), out lr);
+            Button challenge = UiFactory.MakeButton(main, "ChallengeButton", "CHALLENGE", font, 38, Theme.ButtonGreen, Center, new Vector2(0f, -105f), new Vector2(630f, 75f), out l2);
+            Button quit = UiFactory.MakeButton(main, "QuitButton", "QUIT", font, 38, Theme.ButtonRed, Center, new Vector2(0f, -195f), new Vector2(630f, 75f), out l3);
+            Text best = UiFactory.Label(main, "ChallengeBest", "", 28, Theme.Cyan, font, Center, new Vector2(0f, -275f), new Vector2(1400f, 40f));
+            Button unlock = UiFactory.MakeButton(main, "UnlockAllButton", "UNLOCK ALL LEVELS: OFF", font, 26, Theme.ButtonGrey,
+                new Vector2(0f, 0f), new Vector2(40f, 40f), new Vector2(520f, 64f), out l4);
+            ((RectTransform)unlock.transform).pivot = new Vector2(0f, 0f);
+            Text lSound;
+            Button sound = UiFactory.MakeButton(main, "SoundButton", "SOUND: ON", font, 26, Theme.ButtonGrey,
+                new Vector2(1f, 0f), new Vector2(-40f, 40f), new Vector2(360f, 64f), out lSound);
+            ((RectTransform)sound.transform).pivot = new Vector2(1f, 0f);
+
+            // ---- level select panel
+            RectTransform select = UiFactory.Stretch(UiFactory.Create("LevelSelectPanel", canvas.transform));
+            Text selectTitle = UiFactory.Label(select, "Title", "SELECT LEVEL", 100, Theme.Yellow, font, Center, new Vector2(0f, 410f), new Vector2(1700f, 130f));
+            UiFactory.AddGlow(selectTitle, new Color(1f, 0.5f, 0.1f, 0.7f));
+            Text setText = UiFactory.Label(select, "SetText", "SET 1 OF 3", 48, Theme.Yellow, font, Center, new Vector2(0f, 320f), new Vector2(1200f, 60f));
+            Text starsText = UiFactory.Label(select, "StarsText", "", 36, Theme.White, font, Center, new Vector2(0f, 265f), new Vector2(1200f, 50f));
+            Text hintText = UiFactory.Label(select, "HintText", "", 30, Theme.Orange, font, Center, new Vector2(0f, 215f), new Vector2(1700f, 50f));
+
+            RectTransform container = UiFactory.Place(UiFactory.Create("LevelContainer", select), Center, new Vector2(0f, -30f), new Vector2(1560f, 380f));
+
+            Text lp, ln, lb;
+            Button previous = UiFactory.MakeButton(select, "PreviousSet", "<", font, 80, Theme.ButtonBlue, Center, new Vector2(-860f, -30f), new Vector2(120f, 160f), out lp);
+            Button next = UiFactory.MakeButton(select, "NextSet", ">", font, 80, Theme.ButtonBlue, Center, new Vector2(860f, -30f), new Vector2(120f, 160f), out ln);
+            Button back = UiFactory.MakeButton(select, "BackButton", "BACK", font, 48, Theme.ButtonRed, Center, new Vector2(0f, -360f), new Vector2(420f, 100f), out lb);
+            select.gameObject.SetActive(false);
+
+            var menu = new GameObject("Menu").AddComponent<MenuController>();
+            Wire(menu, "mainPanel", main.gameObject);
+            Wire(menu, "storyButton", story);
+            Wire(menu, "storyButtonLabel", lStory);
+            Wire(menu, "campaignButton", campaign);
+            Wire(menu, "challengeButton", challenge);
+            Wire(menu, "routeButton", route);
+            Wire(menu, "levelSelectTitle", selectTitle);
+            Wire(menu, "quitButton", quit);
+            Wire(menu, "unlockAllButton", unlock);
+            Wire(menu, "unlockAllLabel", l4);
+            Wire(menu, "soundButton", sound);
+            Wire(menu, "soundLabel", lSound);
+            Wire(menu, "challengeBestText", best);
+            Wire(menu, "levelSelectPanel", select.gameObject);
+            Wire(menu, "levelContainer", container);
+            Wire(menu, "setText", setText);
+            Wire(menu, "starsText", starsText);
+            Wire(menu, "hintText", hintText);
+            Wire(menu, "previousSetButton", previous);
+            Wire(menu, "nextSetButton", next);
+            Wire(menu, "backButton", back);
+            Wire(menu, "font", font);
+
+            EditorSceneManager.SaveScene(scene, MenuPath);
+        }
+
+        // ------------------------------------------------------------------ Facility (The Witness Exploration Mode)
+
+        private static Dictionary<string, StoryPuzzleAsset> EnsureStarterPuzzleAssets()
+        {
+            Directory.CreateDirectory(PuzzlesFolder);
+            var result = new Dictionary<string, StoryPuzzleAsset>(StringComparer.OrdinalIgnoreCase);
+            foreach (StoryStarterPanel starter in StoryStarter.Panels)
+            {
+                string path = PuzzlesFolder + "/" + starter.Id + ".asset";
+                var asset = AssetDatabase.LoadAssetAtPath<StoryPuzzleAsset>(path);
+                if (asset == null)
+                {
+                    asset = ScriptableObject.CreateInstance<StoryPuzzleAsset>();
+                    asset.kind = starter.Kind;
+                    asset.note = starter.Note;
+                    asset.rows = (string[])starter.Rows.Clone();
+                    AssetDatabase.CreateAsset(asset, path);
+                }
+                result[starter.Id] = asset;
+            }
+            AssetDatabase.SaveAssets();
+            return result;
+        }
+
+        private static GameObject MakeFloor(Transform parent, string name, Vector2 pos, Vector2 size, Sprite sprite, Color? tint = null)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = new Vector3(pos.x, pos.y, 0f);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.color = tint ?? Color.white;
+            sr.drawMode = SpriteDrawMode.Tiled;
+            sr.tileMode = SpriteTileMode.Continuous;
+            sr.size = size;
+            sr.sortingOrder = 1;
+            return go;
+        }
+
+        private static GameObject MakeWall(Transform parent, string name, Vector2 pos, Vector2 size, Sprite sprite)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = new Vector3(pos.x, pos.y, 0f);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.color = Color.white;
+            sr.drawMode = SpriteDrawMode.Tiled;
+            sr.tileMode = SpriteTileMode.Continuous;
+            sr.size = size;
+            sr.sortingOrder = 3;
+            var col = go.AddComponent<BoxCollider2D>();
+            col.size = size;
+            return go;
+        }
+
+        private static StoryPanel MakePanel(Transform parent, string id, string wing, Vector2 pos, StoryPuzzleAsset puzzle, StoryPanel[] poweredBy, Sprite kioskSprite, Sprite screenSprite)
+        {
+            var go = new GameObject("Panel_" + id);
+            go.transform.SetParent(parent, false);
+            go.transform.position = new Vector3(pos.x, pos.y, 0f);
+
+            var frameSr = go.AddComponent<SpriteRenderer>();
+            frameSr.sprite = kioskSprite;
+            frameSr.color = Color.white;
+            frameSr.sortingOrder = 4;
+
+            var col = go.AddComponent<BoxCollider2D>();
+            col.size = new Vector2(1f, 1.2f);
+
+            var screenGo = new GameObject("Screen");
+            screenGo.transform.SetParent(go.transform, false);
+            screenGo.transform.localPosition = new Vector3(0f, 0.15f, 0f);
+            var screenSr = screenGo.AddComponent<SpriteRenderer>();
+            screenSr.sprite = screenSprite;
+            screenSr.drawMode = SpriteDrawMode.Sliced;
+            screenSr.size = new Vector2(0.65f, 0.45f);
+            screenSr.color = StoryPanel.OffColor;
+            screenSr.sortingOrder = 5;
+
+            var prevGo = new GameObject("Preview");
+            prevGo.transform.SetParent(go.transform, false);
+            prevGo.transform.localPosition = new Vector3(0f, 0.15f, 0f);
+            var prevSr = prevGo.AddComponent<SpriteRenderer>();
+            prevSr.sortingOrder = 6;
+
+            var glowGo = new GameObject("Glow");
+            glowGo.transform.SetParent(go.transform, false);
+            glowGo.transform.localPosition = new Vector3(0f, 0.15f, 0f);
+            var glowLight = glowGo.AddComponent<Light2D>();
+            glowLight.lightType = Light2D.LightType.Point;
+            glowLight.pointLightOuterRadius = 3.5f;
+            glowLight.pointLightInnerRadius = 0.5f;
+            glowLight.intensity = 1.2f;
+            glowLight.color = StoryPanel.PoweredColor;
+
+            var panel = go.AddComponent<StoryPanel>();
+            panel.panelId = id;
+            panel.wing = wing;
+            panel.puzzle = puzzle;
+            panel.poweredBy = poweredBy ?? new StoryPanel[0];
+            panel.interactRange = 2.0f;
+
+            Wire(panel, "screen", screenSr);
+            Wire(panel, "preview", prevSr);
+            Wire(panel, "glow", glowLight);
+
+            return panel;
+        }
+
+        /// <summary>A group of related panels with a row of small lights on the wall (one per member) that fill in as they are solved.</summary>
+        private static StorySet MakeSet(Transform parent, string name, string title, StoryPanel[] members, Vector2 pipOrigin, Color lit, Sprite pipSprite)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = new Vector3(pipOrigin.x, pipOrigin.y, 0f);
+            var set = go.AddComponent<StorySet>();
+            set.title = title;
+            set.members = members;
+            set.litColor = lit;
+
+            var pips = new SpriteRenderer[members.Length];
+            for (int i = 0; i < members.Length; i++)
+            {
+                var pipGo = new GameObject("Pip_" + i);
+                pipGo.transform.SetParent(go.transform, false);
+                pipGo.transform.localPosition = new Vector3(i * 0.42f, 0f, 0f);
+                var sr = pipGo.AddComponent<SpriteRenderer>();
+                sr.sprite = pipSprite;
+                sr.drawMode = SpriteDrawMode.Sliced;
+                sr.size = new Vector2(0.28f, 0.28f);
+                sr.color = StorySet.PipOffColor;
+                sr.sortingOrder = 5;
+                pips[i] = sr;
+                members[i].set = set;
+            }
+
+            var so = new SerializedObject(set);
+            SerializedProperty prop = so.FindProperty("pips");
+            prop.arraySize = pips.Length;
+            for (int i = 0; i < pips.Length; i++) prop.GetArrayElementAtIndex(i).objectReferenceValue = pips[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return set;
+        }
+
+        private static StoryDoor MakeDoor(Transform parent, string name, Vector2 pos, Vector2 size, StoryPanel[] requires, Sprite doorSprite)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = new Vector3(pos.x, pos.y, 0f);
+
+            var door = go.AddComponent<StoryDoor>();
+            door.requires = requires ?? new StoryPanel[0];
+
+            var slabGo = new GameObject("Slab");
+            slabGo.transform.SetParent(go.transform, false);
+            var slabSr = slabGo.AddComponent<SpriteRenderer>();
+            slabSr.sprite = doorSprite;
+            slabSr.drawMode = SpriteDrawMode.Tiled;
+            slabSr.tileMode = SpriteTileMode.Continuous;
+            slabSr.size = size;
+            slabSr.color = Color.white;
+            slabSr.sortingOrder = 7;
+
+            var col = slabGo.AddComponent<BoxCollider2D>();
+            col.size = size;
+
+            var indGo = new GameObject("Indicator");
+            indGo.transform.SetParent(go.transform, false);
+            indGo.transform.localPosition = new Vector3(0f, 0f, 0f);
+            var indLight = indGo.AddComponent<Light2D>();
+            indLight.lightType = Light2D.LightType.Point;
+            indLight.pointLightOuterRadius = 3f;
+            indLight.pointLightInnerRadius = 0.5f;
+            indLight.intensity = 1.5f;
+            indLight.color = new Color(1f, 0.2f, 0.2f);
+
+            Wire(door, "slab", slabSr);
+            Wire(door, "blocker", col);
+            Wire(door, "indicator", indLight);
+
+            return door;
+        }
+
+        private static StoryCable MakeCable(Transform parent, string name, StoryPanel source, Vector2[] waypoints, Sprite cableSprite, Light2D endLight = null)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var cable = go.AddComponent<StoryCable>();
+            cable.source = source;
+
+            var segments = new List<SpriteRenderer>();
+            const float step = 0.7f;
+            for (int i = 0; i < waypoints.Length - 1; i++)
+            {
+                Vector2 a = waypoints[i];
+                Vector2 b = waypoints[i + 1];
+                float dist = Vector2.Distance(a, b);
+                int count = Mathf.Max(1, Mathf.RoundToInt(dist / step));
+                Vector2 dir = (b - a).normalized;
+                float segLen = dist / count;
+                float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+
+                for (int s = 0; s < count; s++)
+                {
+                    Vector2 p = a + dir * ((s + 0.5f) * segLen);
+                    var segGo = new GameObject("Seg_" + segments.Count);
+                    segGo.transform.SetParent(go.transform, false);
+                    segGo.transform.position = new Vector3(p.x, p.y, 0f);
+                    segGo.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+
+                    var sr = segGo.AddComponent<SpriteRenderer>();
+                    sr.sprite = cableSprite;
+                    sr.drawMode = SpriteDrawMode.Sliced;
+                    sr.size = new Vector2(segLen * 0.95f, 0.22f);
+                    sr.color = StoryCable.OffColor;
+                    sr.sortingOrder = 2;
+                    segments.Add(sr);
+                }
+            }
+
+            var so = new SerializedObject(cable);
+            var prop = so.FindProperty("segments");
+            prop.arraySize = segments.Count;
+            for (int i = 0; i < segments.Count; i++)
+            {
+                prop.GetArrayElementAtIndex(i).objectReferenceValue = segments[i];
+            }
+            if (endLight != null)
+            {
+                var lightProp = so.FindProperty("endLight");
+                if (lightProp != null) lightProp.objectReferenceValue = endLight;
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return cable;
+        }
+
+        private static StoryPlayer MakeStoryPlayer(Vector2 pos, Sprite playerSprite, Sprite whiteSprite)
+        {
+            var go = new GameObject("Player");
+            go.transform.position = new Vector3(pos.x, pos.y, 0f);
+
+            var rb = go.AddComponent<Rigidbody2D>();
+            rb.bodyType = RigidbodyType2D.Dynamic;
+            rb.gravityScale = 0f;
+            rb.linearDamping = 8f;
+            rb.freezeRotation = true;
+            rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+
+            var col = go.AddComponent<CircleCollider2D>();
+            col.radius = 0.4f;
+
+            var player = go.AddComponent<StoryPlayer>();
+            player.speed = 4.5f;
+
+            var visualGo = new GameObject("Visual");
+            visualGo.transform.SetParent(go.transform, false);
+
+            var bodySr = visualGo.AddComponent<SpriteRenderer>();
+            bodySr.sprite = playerSprite;
+            bodySr.color = Color.white;
+            bodySr.sortingOrder = 10;
+            visualGo.transform.localScale = Vector3.one;
+
+            var lightGo = new GameObject("PlayerLantern");
+            lightGo.transform.SetParent(go.transform, false);
+            var light = lightGo.AddComponent<Light2D>();
+            light.lightType = Light2D.LightType.Point;
+            light.pointLightOuterRadius = 6.0f;
+            light.pointLightInnerRadius = 1.0f;
+            light.intensity = 1.2f;
+            light.color = new Color(0.9f, 0.95f, 1f);
+
+            Wire(player, "visual", visualGo.transform);
+
+            return player;
+        }
+
+        private static Light2D MakePointLight(Transform parent, string name, Vector2 pos, float radius, float intensity, Color color, bool flicker = false)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = new Vector3(pos.x, pos.y, 0f);
+            var light = go.AddComponent<Light2D>();
+            light.lightType = Light2D.LightType.Point;
+            light.pointLightOuterRadius = radius;
+            light.pointLightInnerRadius = radius * 0.2f;
+            light.intensity = intensity;
+            light.color = color;
+            if (flicker)
+            {
+                var fl = go.AddComponent<FlickerLight>();
+                fl.brokenness = 0.4f;
+            }
+            return light;
+        }
+
+        private static void BuildFacility(Font font)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            Dictionary<string, StoryPuzzleAsset> puzzleAssets = EnsureStarterPuzzleAssets();
+
+            // Camera with follow - placed at z = -10 so 2D world sprites are clearly visible
+            var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
+            camGo.transform.position = new Vector3(0f, -8f, -10f);
+            var cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.08f, 0.10f, 0.14f, 1f);
+            cam.orthographic = true;
+            cam.orthographicSize = 6.0f;
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = 50f;
+            camGo.AddComponent<AudioListener>();
+            var follow = camGo.AddComponent<CameraFollow>();
+            follow.smoothTime = 0.12f;
+            follow.cameraZ = -10f;
+
+            // Global ambient light: bright and crisp so the facility environment is immediately clear
+            var globalLightGo = new GameObject("Global Light 2D");
+            var globalLight = globalLightGo.AddComponent<Light2D>();
+            globalLight.lightType = Light2D.LightType.Global;
+            globalLight.color = new Color(0.65f, 0.72f, 0.85f, 1f);
+            globalLight.intensity = 0.75f;
+
+            Sprite white = LoadSprite("White");
+            Sprite circle = LoadSprite("Circle");
+            Sprite floorSprite = LoadSprite("Env_Floor");
+            Sprite wallSpriteN = LoadSprite("Env_Wall");
+            Sprite wallSpriteS = LoadSprite("Env_Wall_S");
+            Sprite wallSpriteW = LoadSprite("Env_Wall_W");
+            Sprite wallSpriteE = LoadSprite("Env_Wall_E");
+            Sprite doorSprite = LoadSprite("Env_Door");
+            Sprite kioskSprite = LoadSprite("Env_Kiosk");
+            Sprite cableSprite = LoadSprite("Env_Cable");
+            Sprite playerSprite = LoadSprite("Env_Player");
+
+            var env = new GameObject("Environment");
+
+            // Zone tints: each wing has its own colour so you always know where you are.
+            Color mirrorTint = new Color(0.78f, 0.92f, 1f, 1f);
+            Color relayTint = new Color(1f, 0.82f, 0.96f, 1f);
+            Color clockTint = new Color(1f, 0.92f, 0.74f, 1f);
+            Color towerTint = new Color(0.80f, 1f, 0.96f, 1f);
+            Color vaultTint = new Color(0.90f, 0.80f, 1f, 1f);
+
+            // Floors
+            MakeFloor(env.transform, "Floor_Ent", new Vector2(0f, -6f), new Vector2(10f, 10f), floorSprite);
+            MakeFloor(env.transform, "Floor_Corr1", new Vector2(0f, 0.75f), new Vector2(4f, 4.5f), floorSprite);
+            MakeFloor(env.transform, "Floor_Hub", new Vector2(0f, 6f), new Vector2(12f, 12f), floorSprite);
+            MakeFloor(env.transform, "Floor_MCorr1", new Vector2(-8.25f, 6f), new Vector2(5.5f, 4f), floorSprite, mirrorTint);
+            MakeFloor(env.transform, "Floor_M12", new Vector2(-16f, 6f), new Vector2(10f, 10f), floorSprite, mirrorTint);
+            MakeFloor(env.transform, "Floor_MCorr2", new Vector2(-23f, 6f), new Vector2(5f, 4f), floorSprite, mirrorTint);
+            MakeFloor(env.transform, "Floor_M34", new Vector2(-29f, 6f), new Vector2(10f, 10f), floorSprite, mirrorTint);
+            MakeFloor(env.transform, "Floor_MCorr3", new Vector2(-36f, 6f), new Vector2(5f, 4f), floorSprite, mirrorTint);
+            MakeFloor(env.transform, "Floor_M56", new Vector2(-42f, 6f), new Vector2(12f, 12f), floorSprite, mirrorTint);
+            MakeFloor(env.transform, "Floor_EastCorr", new Vector2(8.25f, 6f), new Vector2(5.5f, 4f), floorSprite);
+            MakeFloor(env.transform, "Floor_Relay", new Vector2(16f, 11f), new Vector2(10f, 10f), floorSprite, relayTint);
+            MakeFloor(env.transform, "Floor_Clockwork", new Vector2(16f, 1f), new Vector2(10f, 10f), floorSprite, clockTint);
+            MakeFloor(env.transform, "Floor_TowerCorr", new Vector2(0f, 14.25f), new Vector2(4f, 5.5f), floorSprite, towerTint);
+            MakeFloor(env.transform, "Floor_Tower", new Vector2(0f, 22f), new Vector2(12f, 12f), floorSprite, towerTint);
+            MakeFloor(env.transform, "Floor_Vault", new Vector2(9.5f, -9.25f), new Vector2(8f, 5.5f), floorSprite, vaultTint);
+
+            // Perimeter Walls with Colliders
+            // Entrance
+            MakeWall(env.transform, "Wall_Ent_S", new Vector2(0f, -11.25f), new Vector2(10.5f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_Ent_W", new Vector2(-5.25f, -6f), new Vector2(0.8f, 10.5f), wallSpriteW);
+            MakeWall(env.transform, "Wall_Ent_E_N", new Vector2(5.25f, -4.25f), new Vector2(0.8f, 7f), wallSpriteE);
+            MakeWall(env.transform, "Wall_Ent_E_S", new Vector2(5.25f, -11f), new Vector2(0.8f, 0.5f), wallSpriteE);
+
+            // Secret vault east of the Entrance (reached through Door_Vault)
+            MakeWall(env.transform, "Wall_Vault_N", new Vector2(9.975f, -6.1f), new Vector2(8.65f, 0.8f), wallSpriteN);
+            MakeWall(env.transform, "Wall_Vault_S", new Vector2(9.975f, -12.4f), new Vector2(8.65f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_Vault_E", new Vector2(13.9f, -9.25f), new Vector2(0.8f, 7.1f), wallSpriteE);
+            MakeWall(env.transform, "Wall_Ent_NW", new Vector2(-3.4f, -1.25f), new Vector2(3.7f, 0.8f), wallSpriteN);
+            MakeWall(env.transform, "Wall_Ent_NE", new Vector2(3.4f, -1.25f), new Vector2(3.7f, 0.8f), wallSpriteN);
+
+            // Corr 1
+            MakeWall(env.transform, "Wall_Corr1_W", new Vector2(-1.75f, 0.75f), new Vector2(0.6f, 4.5f), wallSpriteW);
+            MakeWall(env.transform, "Wall_Corr1_E", new Vector2(1.75f, 0.75f), new Vector2(0.6f, 4.5f), wallSpriteE);
+
+            // Hub
+            MakeWall(env.transform, "Wall_Hub_SW", new Vector2(-3.85f, 2.75f), new Vector2(4.3f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_Hub_SE", new Vector2(3.85f, 2.75f), new Vector2(4.3f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_Hub_WS", new Vector2(-6.25f, 3.85f), new Vector2(0.8f, 2.5f), wallSpriteW);
+            MakeWall(env.transform, "Wall_Hub_WN", new Vector2(-6.25f, 8.15f), new Vector2(0.8f, 2.5f), wallSpriteW);
+            MakeWall(env.transform, "Wall_Hub_ES", new Vector2(6.25f, 3.85f), new Vector2(0.8f, 2.5f), wallSpriteE);
+            MakeWall(env.transform, "Wall_Hub_EN", new Vector2(6.25f, 8.15f), new Vector2(0.8f, 2.5f), wallSpriteE);
+            MakeWall(env.transform, "Wall_Hub_NW", new Vector2(-3.85f, 12.25f), new Vector2(4.3f, 0.8f), wallSpriteN);
+            MakeWall(env.transform, "Wall_Hub_NE", new Vector2(3.85f, 12.25f), new Vector2(4.3f, 0.8f), wallSpriteN);
+
+            // Mirror Hall Corr 1
+            MakeWall(env.transform, "Wall_MCorr1_N", new Vector2(-8.25f, 7.8f), new Vector2(4.5f, 0.6f), wallSpriteN);
+            MakeWall(env.transform, "Wall_MCorr1_S", new Vector2(-8.25f, 4.2f), new Vector2(4.5f, 0.6f), wallSpriteS);
+
+            // Chamber 1 (M1, M2)
+            MakeWall(env.transform, "Wall_M1_N", new Vector2(-16f, 11.25f), new Vector2(10.5f, 0.8f), wallSpriteN);
+            MakeWall(env.transform, "Wall_M1_S", new Vector2(-16f, 0.75f), new Vector2(10.5f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_M1_EN", new Vector2(-10.75f, 8.65f), new Vector2(0.8f, 4.4f), wallSpriteE);
+            MakeWall(env.transform, "Wall_M1_ES", new Vector2(-10.75f, 3.35f), new Vector2(0.8f, 4.4f), wallSpriteE);
+            MakeWall(env.transform, "Wall_M1_WN", new Vector2(-21.25f, 8.65f), new Vector2(0.8f, 4.4f), wallSpriteW);
+            MakeWall(env.transform, "Wall_M1_WS", new Vector2(-21.25f, 3.35f), new Vector2(0.8f, 4.4f), wallSpriteW);
+
+            // Mirror Hall Corr 2
+            MakeWall(env.transform, "Wall_MCorr2_N", new Vector2(-23f, 7.8f), new Vector2(4f, 0.6f), wallSpriteN);
+            MakeWall(env.transform, "Wall_MCorr2_S", new Vector2(-23f, 4.2f), new Vector2(4f, 0.6f), wallSpriteS);
+
+            // Chamber 2 (M3, M4)
+            MakeWall(env.transform, "Wall_M2_N", new Vector2(-29f, 11.25f), new Vector2(10.5f, 0.8f), wallSpriteN);
+            MakeWall(env.transform, "Wall_M2_S", new Vector2(-29f, 0.75f), new Vector2(10.5f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_M2_WN", new Vector2(-34.25f, 8.65f), new Vector2(0.8f, 4.4f), wallSpriteW);
+            MakeWall(env.transform, "Wall_M2_WS", new Vector2(-34.25f, 3.35f), new Vector2(0.8f, 4.4f), wallSpriteW);
+
+            // Mirror Hall Corr 3
+            MakeWall(env.transform, "Wall_MCorr3_N", new Vector2(-36f, 7.8f), new Vector2(4f, 0.6f), wallSpriteN);
+            MakeWall(env.transform, "Wall_MCorr3_S", new Vector2(-36f, 4.2f), new Vector2(4f, 0.6f), wallSpriteS);
+
+            // Chamber 3 (M5, M6)
+            MakeWall(env.transform, "Wall_M3_N", new Vector2(-42f, 12.25f), new Vector2(12.5f, 0.8f), wallSpriteN);
+            MakeWall(env.transform, "Wall_M3_S", new Vector2(-42f, -0.25f), new Vector2(12.5f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_M3_W", new Vector2(-48.25f, 6f), new Vector2(0.8f, 12.5f), wallSpriteW);
+
+            // East Corr & Wings
+            MakeWall(env.transform, "Wall_EastCorr_N", new Vector2(8.25f, 7.8f), new Vector2(4.5f, 0.6f), wallSpriteN);
+            MakeWall(env.transform, "Wall_EastCorr_S", new Vector2(8.25f, 4.2f), new Vector2(4.5f, 0.6f), wallSpriteS);
+
+            MakeWall(env.transform, "Wall_Relay_N", new Vector2(16f, 16.25f), new Vector2(10.5f, 0.8f), wallSpriteN);
+            MakeWall(env.transform, "Wall_Relay_E", new Vector2(21.25f, 11f), new Vector2(0.8f, 10.5f), wallSpriteE);
+            MakeWall(env.transform, "Wall_Relay_W", new Vector2(10.75f, 12.5f), new Vector2(0.8f, 7.5f), wallSpriteW);
+
+            MakeWall(env.transform, "Wall_Clock_S", new Vector2(16f, -4.25f), new Vector2(10.5f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_Clock_E", new Vector2(21.25f, 1f), new Vector2(0.8f, 10.5f), wallSpriteE);
+            MakeWall(env.transform, "Wall_Clock_W", new Vector2(10.75f, -0.5f), new Vector2(0.8f, 7.5f), wallSpriteW);
+
+            // Tower Corr & Chamber
+            MakeWall(env.transform, "Wall_TowerCorr_W", new Vector2(-1.75f, 14.25f), new Vector2(0.6f, 4.5f), wallSpriteW);
+            MakeWall(env.transform, "Wall_TowerCorr_E", new Vector2(1.75f, 14.25f), new Vector2(0.6f, 4.5f), wallSpriteE);
+
+            MakeWall(env.transform, "Wall_Tower_SW", new Vector2(-4.25f, 16.25f), new Vector2(4.5f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_Tower_SE", new Vector2(4.25f, 16.25f), new Vector2(4.5f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_Tower_W", new Vector2(-6.25f, 22f), new Vector2(0.8f, 12.5f), wallSpriteW);
+            MakeWall(env.transform, "Wall_Tower_E", new Vector2(6.25f, 22f), new Vector2(0.8f, 12.5f), wallSpriteE);
+            MakeWall(env.transform, "Wall_Tower_N", new Vector2(0f, 28.25f), new Vector2(12.5f, 0.8f), wallSpriteN);
+
+            // Mood Lights
+            MakePointLight(env.transform, "Light_Entrance", new Vector2(0f, -6f), 7f, 0.9f, new Color(1f, 0.82f, 0.6f), false);
+            MakePointLight(env.transform, "Light_Corr1", new Vector2(0f, 0.75f), 5f, 0.75f, new Color(0.7f, 0.85f, 1f), true);
+            MakePointLight(env.transform, "Light_Hub", new Vector2(0f, 6f), 9.5f, 1.0f, new Color(0.85f, 0.92f, 1f), false);
+            MakePointLight(env.transform, "Light_Chamber1", new Vector2(-16f, 6f), 7.5f, 0.85f, new Color(0.3f, 0.75f, 0.95f), false);
+            MakePointLight(env.transform, "Light_Chamber2", new Vector2(-29f, 6f), 7.5f, 0.85f, new Color(0.8f, 0.6f, 1f), true);
+            MakePointLight(env.transform, "Light_Chamber3", new Vector2(-42f, 6f), 9.5f, 1.2f, new Color(0.3f, 1f, 0.7f), false);
+            MakePointLight(env.transform, "Light_Relay", new Vector2(16f, 11f), 7.5f, 0.85f, new Color(0.95f, 0.5f, 0.8f), false);
+            MakePointLight(env.transform, "Light_Clockwork", new Vector2(16f, 1f), 7.5f, 0.85f, new Color(1f, 0.7f, 0.3f), false);
+            MakePointLight(env.transform, "Light_Tower", new Vector2(0f, 22f), 10f, 1.3f, new Color(0.4f, 1f, 0.9f), false);
+            MakePointLight(env.transform, "Light_Vault", new Vector2(9.5f, -9.25f), 6f, 0.9f, StoryRooms.VaultTint, true);
+
+            // Spawn Point
+            var spawn = new GameObject("SpawnPoint");
+            spawn.transform.position = new Vector3(0f, -8f, 0f);
+
+            // Panels
+            StoryPanel e1 = MakePanel(env.transform, "E1", "ENTRANCE", new Vector2(0f, -2.5f), puzzleAssets["E1"], null, kioskSprite, white);
+            e1.showHints = true; // the one panel that explains itself; everything else teaches by constraint (and has a ? button)
+            StoryPanel h1 = MakePanel(env.transform, "H1", "CENTRAL HUB", new Vector2(0f, 9f), puzzleAssets["H1"], new[] { e1 }, kioskSprite, white);
+            StoryPanel m1 = MakePanel(env.transform, "M1", "MIRROR HALL", new Vector2(-16f, 9.6f), puzzleAssets["M1"], new[] { e1 }, kioskSprite, white);
+            StoryPanel m2 = MakePanel(env.transform, "M2", "MIRROR HALL", new Vector2(-16f, 2.4f), puzzleAssets["M2"], new[] { m1 }, kioskSprite, white);
+            StoryPanel m3 = MakePanel(env.transform, "M3", "MIRROR HALL", new Vector2(-29f, 9.6f), puzzleAssets["M3"], new[] { m2 }, kioskSprite, white);
+            StoryPanel m4 = MakePanel(env.transform, "M4", "MIRROR HALL", new Vector2(-29f, 2.4f), puzzleAssets["M4"], new[] { m3 }, kioskSprite, white);
+            StoryPanel m5 = MakePanel(env.transform, "M5", "MIRROR HALL", new Vector2(-46.5f, 6.0f), puzzleAssets["M5"], new[] { m4 }, kioskSprite, white);
+            StoryPanel m6 = MakePanel(env.transform, "M6", "MIRROR HALL", new Vector2(-42f, 10.6f), puzzleAssets["M6"], new[] { m5 }, kioskSprite, white);
+            StoryPanel r1 = MakePanel(env.transform, "R1", "RELAY STATION", new Vector2(16f, 14.6f), puzzleAssets["R1"], new[] { e1 }, kioskSprite, white);
+            StoryPanel r2 = MakePanel(env.transform, "R2", "RELAY STATION", new Vector2(16f, 7.4f), puzzleAssets["R2"], new[] { r1 }, kioskSprite, white);
+            StoryPanel c1 = MakePanel(env.transform, "C1", "CLOCKWORK", new Vector2(16f, 4.6f), puzzleAssets["C1"], new[] { e1 }, kioskSprite, white);
+            StoryPanel c2 = MakePanel(env.transform, "C2", "CLOCKWORK", new Vector2(16f, -2.4f), puzzleAssets["C2"], new[] { c1 }, kioskSprite, white);
+            StoryPanel v1 = MakePanel(env.transform, "V1", "VAULT", new Vector2(11.5f, -8f), puzzleAssets["V1"], new[] { e1 }, kioskSprite, white);
+            StoryPanel f1 = MakePanel(env.transform, "F1", "PRISM TOWER", new Vector2(0f, 26.5f), puzzleAssets["F1"], null, kioskSprite, white);
+
+            // Sets: related panels grouped together; a row of lights on the wall shows progress
+            StorySet setM1 = MakeSet(env.transform, "Set_Mirror1", "Mirror Turns", new[] { m1, m2 }, new Vector2(-13.4f, 10.45f), StoryRooms.MirrorTint, white);
+            StorySet setM2 = MakeSet(env.transform, "Set_Mirror2", "Route It", new[] { m3, m4 }, new Vector2(-26.4f, 10.45f), StoryRooms.MirrorTint, white);
+            StorySet setM3 = MakeSet(env.transform, "Set_Mirror3", "Inner Sanctum", new[] { m5, m6 }, new Vector2(-38.5f, 11.5f), StoryRooms.MirrorTint, white);
+            StorySet setRelay = MakeSet(env.transform, "Set_Relay", "Relay", new[] { r1, r2 }, new Vector2(19f, 15.45f), StoryRooms.RelayTint, white);
+            StorySet setClock = MakeSet(env.transform, "Set_Clockwork", "Clockwork", new[] { c1, c2 }, new Vector2(19f, -3.55f), StoryRooms.ClockworkTint, white);
+            // The finale has no power until all three wings are finished (in any order).
+            f1.poweredBySets = new[] { setM3, setRelay, setClock };
+
+            // Doors
+            StoryDoor dEnt = MakeDoor(env.transform, "Door_Entrance", new Vector2(0f, -1.25f), new Vector2(3f, 0.6f), new[] { e1 }, doorSprite);
+            StoryDoor dM12 = MakeDoor(env.transform, "Door_M12", new Vector2(-21.25f, 6f), new Vector2(0.6f, 3f), new[] { m1, m2 }, doorSprite);
+            StoryDoor dM34 = MakeDoor(env.transform, "Door_M34", new Vector2(-34.25f, 6f), new Vector2(0.6f, 3f), new[] { m3, m4 }, doorSprite);
+            StoryDoor dTower = MakeDoor(env.transform, "Door_Tower", new Vector2(0f, 12.25f), new Vector2(3f, 0.6f), null, doorSprite);
+            dTower.requiresSets = new[] { setM3, setRelay, setClock };
+
+            // The Hub's branch panel H1 routes the laser to one of three exits; each opens a different way and closes the others.
+            StoryDoor dEast = MakeDoor(env.transform, "Door_East", new Vector2(8.5f, 6f), new Vector2(0.6f, 3f), null, doorSprite);
+            dEast.requiresChoices = new[] { new StoryChoice { panel = h1, exit = 0 } };
+            StoryDoor dWest = MakeDoor(env.transform, "Door_West", new Vector2(-8.5f, 6f), new Vector2(0.6f, 3f), null, doorSprite);
+            dWest.requiresChoices = new[] { new StoryChoice { panel = h1, exit = 1 } };
+            StoryDoor dVault = MakeDoor(env.transform, "Door_Vault", new Vector2(5.25f, -9.25f), new Vector2(0.6f, 3f), null, doorSprite);
+            dVault.requiresChoices = new[] { new StoryChoice { panel = h1, exit = 2 } };
+
+            // Cables
+            MakeCable(env.transform, "Cable_E1_Door", e1, new[] { new Vector2(0f, -2.5f), new Vector2(0f, -1.6f) }, cableSprite);
+            MakeCable(env.transform, "Cable_D1_Hub", e1, new[] { new Vector2(0f, -0.9f), new Vector2(0f, 6f) }, cableSprite);
+            MakeCable(env.transform, "Cable_Hub_M1", e1, new[] { new Vector2(0f, 6f), new Vector2(-16f, 6f), new Vector2(-16f, 9.6f) }, cableSprite);
+            MakeCable(env.transform, "Cable_M1_M2", m1, new[] { new Vector2(-16f, 9.6f), new Vector2(-12f, 9.6f), new Vector2(-12f, 2.4f), new Vector2(-16f, 2.4f) }, cableSprite);
+            MakeCable(env.transform, "Cable_M2_DM12", m2, new[] { new Vector2(-16f, 2.4f), new Vector2(-21.25f, 2.4f), new Vector2(-21.25f, 4.4f) }, cableSprite);
+            MakeCable(env.transform, "Cable_DM12_M3", m2, new[] { new Vector2(-21.25f, 6f), new Vector2(-29f, 6f), new Vector2(-29f, 9.6f) }, cableSprite);
+            MakeCable(env.transform, "Cable_M3_M4", m3, new[] { new Vector2(-29f, 9.6f), new Vector2(-25f, 9.6f), new Vector2(-25f, 2.4f), new Vector2(-29f, 2.4f) }, cableSprite);
+            MakeCable(env.transform, "Cable_M4_DM34", m4, new[] { new Vector2(-29f, 2.4f), new Vector2(-34.25f, 2.4f), new Vector2(-34.25f, 4.4f) }, cableSprite);
+            MakeCable(env.transform, "Cable_DM34_M5", m4, new[] { new Vector2(-34.25f, 6f), new Vector2(-46.5f, 6f) }, cableSprite);
+            MakeCable(env.transform, "Cable_M5_M6", m5, new[] { new Vector2(-46.5f, 6f), new Vector2(-46.5f, 10.6f), new Vector2(-42f, 10.6f) }, cableSprite);
+            MakeCable(env.transform, "Cable_M6_Tower", m6, new[] { new Vector2(-42f, 10.6f), new Vector2(-34.25f, 10.6f), new Vector2(-21.25f, 10.6f), new Vector2(0f, 10.6f), new Vector2(0f, 11.8f) }, cableSprite);
+            MakeCable(env.transform, "Cable_R1_R2", r1, new[] { new Vector2(16f, 14.6f), new Vector2(19.5f, 14.6f), new Vector2(19.5f, 7.4f), new Vector2(16f, 7.4f) }, cableSprite);
+            MakeCable(env.transform, "Cable_C1_C2", c1, new[] { new Vector2(16f, 4.6f), new Vector2(19.5f, 4.6f), new Vector2(19.5f, -2.4f), new Vector2(16f, -2.4f) }, cableSprite);
+
+            // H1's three conduits: only the one for the chosen exit is live.
+            StoryCable cEast = MakeCable(env.transform, "Cable_H1_East", h1, new[] { new Vector2(0f, 9f), new Vector2(4.5f, 9f), new Vector2(4.5f, 7.4f), new Vector2(8.5f, 7.4f) }, cableSprite);
+            cEast.onlyWhenExit = 0;
+            StoryCable cWest = MakeCable(env.transform, "Cable_H1_West", h1, new[] { new Vector2(0f, 9f), new Vector2(-4.5f, 9f), new Vector2(-4.5f, 7.4f), new Vector2(-8.5f, 7.4f) }, cableSprite);
+            cWest.onlyWhenExit = 1;
+            StoryCable cVault = MakeCable(env.transform, "Cable_H1_Vault", h1, new[] { new Vector2(1f, 9f), new Vector2(1f, -5f), new Vector2(4.6f, -5f), new Vector2(4.6f, -9.25f), new Vector2(5.25f, -9.25f) }, cableSprite);
+            cVault.onlyWhenExit = 2;
+            // Player
+            StoryPlayer player = MakeStoryPlayer(spawn.transform.position, playerSprite, white);
+            follow.target = player.transform;
+
+            // UI Canvas
+            Canvas canvas = MakeCanvas(false);
+            MakeEventSystem();
+
+            // HUD
+            Text promptText = UiFactory.Label(canvas.transform, "PromptText", "", 40, Theme.Cyan, font, Center, new Vector2(0f, -440f), new Vector2(1200f, 60f));
+            UiFactory.AddGlow(promptText, new Color(0f, 0.8f, 1f, 0.6f));
+            Text toastText = UiFactory.Label(canvas.transform, "ToastText", "", 52, Theme.Yellow, font, Center, new Vector2(0f, 430f), new Vector2(1600f, 80f));
+            UiFactory.AddGlow(toastText, new Color(1f, 0.5f, 0f, 0.7f));
+            Text controlsHint = UiFactory.Label(canvas.transform, "ControlsHint", "WASD  MOVE      E  USE      TAB  MAP      ESC  PAUSE", 24, Theme.Grey, font, Center, new Vector2(0f, -505f), new Vector2(1400f, 36f));
+
+            // PanelScreen
+            RectTransform panelOverlay = UiFactory.Stretch(UiFactory.Create("PanelScreenOverlay", canvas.transform));
+            UiFactory.AddImage(panelOverlay, new Color(0.03f, 0.04f, 0.07f, 0.90f), null, true);
+
+            // Minimal panel layout: just the board, centred. A one-line header on top, small controls in the corners,
+            // and two compact buttons underneath. No sidebar.
+            Image panelFrame = UiFactory.Panel(panelOverlay, "BoardFrame", new Color(0.05f, 0.07f, 0.11f, 0.92f), Center, new Vector2(0f, 10f), new Vector2(820f, 820f));
+            AddOutline(panelFrame.gameObject);
+            RectTransform cells = UiFactory.Place(UiFactory.Create("Cells", panelFrame.transform), Center, Vector2.zero, new Vector2(780f, 780f));
+            RectTransform laser = UiFactory.Place(UiFactory.Create("Laser", panelFrame.transform), Center, Vector2.zero, new Vector2(780f, 780f));
+            var board = panelFrame.gameObject.AddComponent<BoardView>();
+            Wire(board, "cellsRoot", cells);
+            Wire(board, "laserRoot", laser);
+
+            Transform ps = panelOverlay;
+            Text wingText = UiFactory.Label(ps, "WingText", "", 32, Theme.Yellow, font, Center, new Vector2(0f, 505f), new Vector2(900f, 44f));
+            Text kindText = UiFactory.Label(ps, "KindText", "", 22, Theme.Cyan, font, Center, new Vector2(-760f, 505f), new Vector2(300f, 36f));
+            Text instructionText = UiFactory.Label(ps, "InstructionText", "", 24, new Color(0.62f, 0.68f, 0.80f, 1f), font, Center, new Vector2(0f, 462f), new Vector2(1500f, 36f), TextAnchor.MiddleCenter, true);
+            Text statusText = UiFactory.Label(ps, "StatusText", "", 26, Theme.Grey, font, Center, new Vector2(0f, -428f), new Vector2(900f, 36f));
+            Text feedbackText = UiFactory.Label(ps, "FeedbackText", "", 84, Theme.Green, font, Center, new Vector2(0f, 10f), new Vector2(820f, 120f));
+            UiFactory.AddGlow(feedbackText, new Color(0f, 0f, 0f, 0.85f));
+
+            Text lcf, lcl, lclse, lhint;
+            Button confirmBtn = UiFactory.MakeButton(ps, "ConfirmButton", "CONFIRM", font, 34, Theme.ButtonGreen, Center, new Vector2(200f, -486f), new Vector2(360f, 68f), out lcf);
+            Button clearBtn = UiFactory.MakeButton(ps, "ClearButton", "CLEAR", font, 28, Theme.ButtonGrey, Center, new Vector2(-200f, -486f), new Vector2(360f, 68f), out lcl);
+            Button closeBtn = UiFactory.MakeButton(ps, "CloseButton", "X", font, 28, Theme.ButtonGrey, Center, new Vector2(900f, 500f), new Vector2(56f, 56f), out lclse);
+            Button hintBtn = UiFactory.MakeButton(ps, "HintButton", "?", font, 28, Theme.ButtonGrey, Center, new Vector2(832f, 500f), new Vector2(56f, 56f), out lhint);
+            var screenHost = new GameObject("PanelScreen");
+            screenHost.transform.SetParent(canvas.transform, false);
+            var panelScreen = screenHost.AddComponent<PanelScreen>();
+            Wire(panelScreen, "root", panelOverlay.gameObject);
+            Wire(panelScreen, "board", board);
+            Wire(panelScreen, "wingText", wingText);
+            Wire(panelScreen, "kindText", kindText);
+            Wire(panelScreen, "instructionText", instructionText);
+            Wire(panelScreen, "statusText", statusText);
+            Wire(panelScreen, "feedbackText", feedbackText);
+            Wire(panelScreen, "confirmButton", confirmBtn);
+            Wire(panelScreen, "confirmLabel", lcf);
+            Wire(panelScreen, "clearButton", clearBtn);
+            Wire(panelScreen, "clearLabel", lcl);
+            Wire(panelScreen, "closeButton", closeBtn);
+            Wire(panelScreen, "hintButton", hintBtn);
+            panelOverlay.gameObject.SetActive(false);
+
+            // Map (Tab): shows only rooms the player has visited
+            RectTransform mapOverlay = UiFactory.Stretch(UiFactory.Create("MapOverlay", canvas.transform));
+            UiFactory.AddImage(mapOverlay, new Color(0.03f, 0.04f, 0.07f, 0.96f), null, true);
+            RectTransform mapContent = UiFactory.Place(UiFactory.Create("MapContent", mapOverlay), Center, Vector2.zero, new Vector2(1500f, 900f));
+            var mapHost = new GameObject("MapScreen");
+            mapHost.transform.SetParent(canvas.transform, false);
+            var mapScreen = mapHost.AddComponent<MapScreen>();
+            Wire(mapScreen, "root", mapOverlay.gameObject);
+            Wire(mapScreen, "content", mapContent);
+            mapOverlay.gameObject.SetActive(false);
+
+            // Pause Menu
+            RectTransform pauseOverlay = UiFactory.Stretch(UiFactory.Create("PauseOverlay", canvas.transform));
+            UiFactory.AddImage(pauseOverlay, Theme.Dim, null, true);
+            Image pauseWin = UiFactory.Panel(pauseOverlay, "PauseWindow", Theme.Panel, Center, Vector2.zero, new Vector2(700f, 620f));
+            AddOutline(pauseWin.gameObject);
+            Transform pw = pauseWin.transform;
+
+            Text pauseTitle = UiFactory.Label(pw, "Title", "FACILITY PAUSED", 64, Theme.Yellow, font, Center, new Vector2(0f, 220f), new Vector2(650f, 80f));
+            UiFactory.AddGlow(pauseTitle, new Color(1f, 0.5f, 0f, 0.6f));
+            Text lRes, lSnd, lRst, lMen;
+            Button resumeBtn = UiFactory.MakeButton(pw, "ResumeButton", "RESUME", font, 44, Theme.ButtonGreen, Center, new Vector2(0f, 110f), new Vector2(520f, 80f), out lRes);
+            Button soundBtn = UiFactory.MakeButton(pw, "SoundButton", "SOUND: ON", font, 36, Theme.ButtonGrey, Center, new Vector2(0f, 15f), new Vector2(520f, 75f), out lSnd);
+            Button resetBtn = UiFactory.MakeButton(pw, "ResetButton", "RESET FACILITY", font, 36, Theme.ButtonRed, Center, new Vector2(0f, -80f), new Vector2(520f, 75f), out lRst);
+            Button menuBtn = UiFactory.MakeButton(pw, "MenuButton", "QUIT TO MENU", font, 36, Theme.ButtonGrey, Center, new Vector2(0f, -175f), new Vector2(520f, 75f), out lMen);
+            pauseOverlay.gameObject.SetActive(false);
+
+            // StoryWorld Scene Controller
+            var worldGo = new GameObject("StoryWorld");
+            var world = worldGo.AddComponent<StoryWorld>();
+            Wire(world, "player", player);
+            Wire(world, "spawnPoint", spawn.transform);
+            Wire(world, "cameraFollow", follow);
+            Wire(world, "panelScreen", panelScreen);
+            Wire(world, "promptText", promptText);
+            Wire(world, "toastText", toastText);
+            Wire(world, "controlsHint", controlsHint);
+            Wire(world, "mapScreen", mapScreen);
+            Wire(world, "pauseMenu", pauseOverlay.gameObject);
+            Wire(world, "resumeButton", resumeBtn);
+            Wire(world, "soundButton", soundBtn);
+            Wire(world, "soundLabel", lSnd);
+            Wire(world, "resetButton", resetBtn);
+            Wire(world, "menuButton", menuBtn);
+
+            EditorSceneManager.SaveScene(scene, FacilityPath);
+        }
+
+        // ------------------------------------------------------------------ Game
+
+        private static void BuildGame(Font font)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            MakeCamera();
+            Canvas canvas = MakeCanvas();
+            MakeEventSystem();
+
+            // ---- board (left)
+            Image frame = UiFactory.Panel(canvas.transform, "BoardFrame", Theme.Panel, new Vector2(0f, 0.5f), new Vector2(60f, 0f), new Vector2(960f, 960f));
+            ((RectTransform)frame.transform).pivot = new Vector2(0f, 0.5f);
+            AddOutline(frame.gameObject);
+            RectTransform cells = UiFactory.Place(UiFactory.Create("Cells", frame.transform), Center, Vector2.zero, new Vector2(920f, 920f));
+            RectTransform laser = UiFactory.Place(UiFactory.Create("Laser", frame.transform), Center, Vector2.zero, new Vector2(920f, 920f));
+            var board = frame.gameObject.AddComponent<BoardView>();
+            Wire(board, "cellsRoot", cells);
+            Wire(board, "laserRoot", laser);
+
+            // ---- sidebar (right)
+            Image side = UiFactory.Panel(canvas.transform, "Sidebar", Theme.Panel, new Vector2(1f, 0.5f), new Vector2(-60f, 0f), new Vector2(780f, 960f));
+            ((RectTransform)side.transform).pivot = new Vector2(1f, 0.5f);
+            AddOutline(side.gameObject);
+            Transform s = side.transform;
+
+            Text levelText = UiFactory.Label(s, "LevelText", "LEVEL 1", 64, Theme.Yellow, font, Center, new Vector2(0f, 395f), new Vector2(720f, 90f));
+            UiFactory.AddGlow(levelText, new Color(1f, 0.5f, 0.1f, 0.6f));
+            Text progressText = UiFactory.Label(s, "ProgressText", "PUZZLE 1 / 5", 42, Theme.Cyan, font, Center, new Vector2(0f, 320f), new Vector2(720f, 60f));
+            Text scoreText = UiFactory.Label(s, "ScoreText", "SCORE 0", 46, Theme.White, font, Center, new Vector2(0f, 245f), new Vector2(720f, 60f));
+            Text timeText = UiFactory.Label(s, "TimeText", "TIME 0s", 46, Theme.White, font, Center, new Vector2(0f, 185f), new Vector2(720f, 60f));
+            Text streakText = UiFactory.Label(s, "StreakText", "", 40, Theme.Grey, font, Center, new Vector2(0f, 125f), new Vector2(720f, 56f));
+            Text instruction = UiFactory.Label(s, "InstructionText", "", 34, new Color(0.78f, 0.84f, 0.95f, 1f), font, Center, new Vector2(0f, 35f), new Vector2(680f, 120f), TextAnchor.MiddleCenter, true);
+            Text feedback = UiFactory.Label(s, "FeedbackText", "", 84, Theme.Green, font, Center, new Vector2(0f, -85f), new Vector2(720f, 120f));
+            UiFactory.AddGlow(feedback, new Color(0f, 0f, 0f, 0.8f));
+
+            Text lc, lcl, lq, lsnd;
+            Button confirm = UiFactory.MakeButton(s, "ConfirmButton", "CONFIRM", font, 52, Theme.ButtonGreen, Center, new Vector2(0f, -195f), new Vector2(640f, 100f), out lc);
+            Button clear = UiFactory.MakeButton(s, "ClearButton", "CLEAR", font, 38, Theme.ButtonBlue, Center, new Vector2(-170f, -300f), new Vector2(300f, 80f), out lcl);
+            Button quit = UiFactory.MakeButton(s, "QuitButton", "QUIT", font, 38, Theme.ButtonRed, Center, new Vector2(170f, -300f), new Vector2(300f, 80f), out lq);
+            Button sound = UiFactory.MakeButton(s, "SoundButton", "SOUND: ON", font, 30, Theme.ButtonGrey, Center, new Vector2(0f, -385f), new Vector2(640f, 64f), out lsnd);
+            UiFactory.Label(s, "KeysText", "ENTER CONFIRM   BKSP CLEAR   M SOUND   ESC QUIT", 20, Theme.Grey, font, Center, new Vector2(0f, -446f), new Vector2(740f, 36f));
+
+            // ---- result overlay
+            RectTransform overlay = UiFactory.Stretch(UiFactory.Create("ResultPanel", canvas.transform));
+            UiFactory.AddImage(overlay, Theme.Dim, null, true);
+            Image window = UiFactory.Panel(overlay, "Window", Theme.Panel, Center, Vector2.zero, new Vector2(1150f, 780f));
+            AddOutline(window.gameObject);
+            Transform w = window.transform;
+
+            Text rTitle = UiFactory.Label(w, "Title", "LEVEL COMPLETE", 96, Theme.Green, font, Center, new Vector2(0f, 290f), new Vector2(1100f, 120f));
+            UiFactory.AddGlow(rTitle, new Color(0f, 0f, 0f, 0.8f));
+            Text rLine1 = UiFactory.Label(w, "Line1", "", 52, Theme.Yellow, font, Center, new Vector2(0f, 175f), new Vector2(1100f, 70f));
+            Text rLine2 = UiFactory.Label(w, "Line2", "", 36, Theme.White, font, Center, new Vector2(0f, 110f), new Vector2(1100f, 55f));
+            Text rLine3 = UiFactory.Label(w, "Line3", "", 40, Theme.Cyan, font, Center, new Vector2(0f, 50f), new Vector2(1100f, 55f));
+            RectTransform stars = UiFactory.Place(UiFactory.Create("Stars", w), Center, new Vector2(0f, -85f), new Vector2(520f, 120f));
+
+            Text lp, ls, lt;
+            Button primary = UiFactory.MakeButton(w, "PrimaryButton", "NEXT LEVEL", font, 36, Theme.ButtonGreen, Center, new Vector2(-370f, -270f), new Vector2(340f, 105f), out lp);
+            Button secondary = UiFactory.MakeButton(w, "SecondaryButton", "REPLAY", font, 36, Theme.ButtonBlue, Center, new Vector2(0f, -270f), new Vector2(340f, 105f), out ls);
+            Button tertiary = UiFactory.MakeButton(w, "TertiaryButton", "LEVEL SELECT", font, 36, Theme.ButtonGrey, Center, new Vector2(370f, -270f), new Vector2(340f, 105f), out lt);
+            overlay.gameObject.SetActive(false);
+
+            var game = new GameObject("Game").AddComponent<GameController>();
+            Wire(game, "board", board);
+            Wire(game, "levelText", levelText);
+            Wire(game, "progressText", progressText);
+            Wire(game, "scoreText", scoreText);
+            Wire(game, "timeText", timeText);
+            Wire(game, "streakText", streakText);
+            Wire(game, "confirmLabel", lc);
+            Wire(game, "clearLabel", lcl);
+            Wire(game, "instructionText", instruction);
+            Wire(game, "feedbackText", feedback);
+            Wire(game, "confirmButton", confirm);
+            Wire(game, "clearButton", clear);
+            Wire(game, "quitButton", quit);
+            Wire(game, "quitLabel", lq);
+            Wire(game, "soundButton", sound);
+            Wire(game, "soundLabel", lsnd);
+            Wire(game, "resultPanel", overlay.gameObject);
+            Wire(game, "resultTitle", rTitle);
+            Wire(game, "resultLine1", rLine1);
+            Wire(game, "resultLine2", rLine2);
+            Wire(game, "resultLine3", rLine3);
+            Wire(game, "starsRoot", stars);
+            Wire(game, "primaryButton", primary);
+            Wire(game, "primaryLabel", lp);
+            Wire(game, "secondaryButton", secondary);
+            Wire(game, "secondaryLabel", ls);
+            Wire(game, "tertiaryButton", tertiary);
+            Wire(game, "tertiaryLabel", lt);
+
+            EditorSceneManager.SaveScene(scene, GamePath);
+        }
+
+        // ------------------------------------------------------------------ shared pieces
+
+        private static void MakeCamera()
+        {
+            var go = new GameObject("Main Camera") { tag = "MainCamera" };
+            var camera = go.AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Theme.Background;
+            camera.orthographic = true;
+            go.AddComponent<AudioListener>();
+        }
+
+        private static Canvas MakeCanvas(bool withBackground = true)
+        {
+            var go = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            go.layer = 5;
+            var canvas = go.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 100;
+
+            var scaler = go.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0.5f;
+
+            if (withBackground)
+            {
+                RectTransform background = UiFactory.Stretch(UiFactory.Create("Background", go.transform));
+                UiFactory.AddImage(background, Theme.Background, null, false);
+            }
+            return canvas;
+        }
+
+        /// <summary>
+        /// EventSystem with the Input System UI module: mouse, touch and pen all arrive as pointer clicks.
+        /// It is wired to the UI map of the project's own Assets/InputSystem_Actions asset. (Input System's
+        /// AssignDefaultActions() cannot be used here: it creates runtime-only actions that a scene cannot store.)
+        /// </summary>
+        private static void MakeEventSystem()
+        {
+            var go = new GameObject("EventSystem", typeof(EventSystem));
+            var module = go.AddComponent<InputSystemUIInputModule>();
+
+            var asset = AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputActionsPath);
+            InputActionReference point = Reference(asset, "Point"), click = Reference(asset, "Click"), move = Reference(asset, "Navigate"),
+                submit = Reference(asset, "Submit"), cancel = Reference(asset, "Cancel"), right = Reference(asset, "RightClick"),
+                middle = Reference(asset, "MiddleClick"), scroll = Reference(asset, "ScrollWheel"),
+                trackedPosition = Reference(asset, "TrackedDevicePosition"), trackedOrientation = Reference(asset, "TrackedDeviceOrientation");
+
+            if (asset != null && point != null && click != null)
+            {
+                module.actionsAsset = asset;
+                module.point = point;
+                module.leftClick = click;
+                module.move = move;
+                module.submit = submit;
+                module.cancel = cancel;
+                module.rightClick = right;
+                module.middleClick = middle;
+                module.scrollWheel = scroll;
+                module.trackedDevicePosition = trackedPosition;
+                module.trackedDeviceOrientation = trackedOrientation;
+            }
+            else
+            {
+                Debug.LogWarning("Could not find the UI actions in " + InputActionsPath + "; the EventSystem will fall back to Input System's default actions at runtime.");
+            }
+
+            go.AddComponent<UiInputGuard>();
+        }
+
+        private static InputActionReference Reference(InputActionAsset asset, string actionName)
+        {
+            if (asset == null) return null;
+            foreach (UnityEngine.Object sub in AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GetAssetPath(asset)))
+            {
+                var reference = sub as InputActionReference;
+                if (reference != null && reference.action != null && reference.action.actionMap != null &&
+                    reference.action.actionMap.name == "UI" && reference.action.name == actionName)
+                    return reference;
+            }
+            return null;
+        }
+        private static void AddOutline(GameObject go)
+        {
+            var outline = go.AddComponent<Outline>();
+            outline.effectColor = new Color(0.25f, 0.9f, 1f, 0.35f);
+            outline.effectDistance = new Vector2(3f, -3f);
+        }
+
+        /// <summary>Assigns a serialized (private) field; fails loudly if the field name is wrong.</summary>
+        private static void Wire(Component target, string field, UnityEngine.Object value)
+        {
+            var so = new SerializedObject(target);
+            SerializedProperty property = so.FindProperty(field);
+            if (property == null) throw new InvalidOperationException(target.GetType().Name + " has no serialized field '" + field + "'");
+            if (value == null) throw new InvalidOperationException(target.GetType().Name + "." + field + " would be assigned null");
+            property.objectReferenceValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+}

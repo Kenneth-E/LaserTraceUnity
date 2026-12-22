@@ -1,0 +1,923 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		16A5FF892F0A16700079078D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 16DC68862D4DAFA000F7C98B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 16A5FF6F2F0A166D0079078D;
+			remoteInfo = LaserTraceTest;
+		};
+		16A5FF932F0A16700079078D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 16DC68862D4DAFA000F7C98B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 16A5FF6F2F0A166D0079078D;
+			remoteInfo = LaserTraceTest;
+		};
+		16DC68A82D4DAFA200F7C98B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 16DC68862D4DAFA000F7C98B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 16DC688D2D4DAFA000F7C98B;
+			remoteInfo = LaserTrace;
+		};
+		16DC68B22D4DAFA200F7C98B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 16DC68862D4DAFA000F7C98B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 16DC688D2D4DAFA000F7C98B;
+			remoteInfo = LaserTrace;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		16A5FF702F0A166D0079078D /* LaserTraceTest.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LaserTraceTest.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		16A5FF882F0A16700079078D /* LaserTraceTestTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LaserTraceTestTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		16A5FF922F0A16700079078D /* LaserTraceTestUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LaserTraceTestUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		16DC688E2D4DAFA000F7C98B /* LaserTrace.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LaserTrace.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		16DC68A72D4DAFA200F7C98B /* LaserTraceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LaserTraceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		16DC68B12D4DAFA200F7C98B /* LaserTraceUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LaserTraceUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		160EC5642E318A2D0027626F /* Exceptions for "LaserTrace" folder in "LaserTrace" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 16DC688D2D4DAFA000F7C98B /* LaserTrace */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		16DC68902D4DAFA000F7C98B /* LaserTrace */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				160EC5642E318A2D0027626F /* Exceptions for "LaserTrace" folder in "LaserTrace" target */,
+			);
+			path = LaserTrace;
+			sourceTree = "<group>";
+		};
+		16DC68AA2D4DAFA200F7C98B /* LaserTraceTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LaserTraceTests;
+			sourceTree = "<group>";
+		};
+		16DC68B42D4DAFA200F7C98B /* LaserTraceUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LaserTraceUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		16A5FF6D2F0A166D0079078D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		16A5FF852F0A16700079078D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		16A5FF8F2F0A16700079078D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		16DC688B2D4DAFA000F7C98B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		16DC68A42D4DAFA200F7C98B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		16DC68AE2D4DAFA200F7C98B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		16DC68852D4DAFA000F7C98B = {
+			isa = PBXGroup;
+			children = (
+				16DC68902D4DAFA000F7C98B /* LaserTrace */,
+				16DC68AA2D4DAFA200F7C98B /* LaserTraceTests */,
+				16DC68B42D4DAFA200F7C98B /* LaserTraceUITests */,
+				16DC688F2D4DAFA000F7C98B /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		16DC688F2D4DAFA000F7C98B /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				16DC688E2D4DAFA000F7C98B /* LaserTrace.app */,
+				16DC68A72D4DAFA200F7C98B /* LaserTraceTests.xctest */,
+				16DC68B12D4DAFA200F7C98B /* LaserTraceUITests.xctest */,
+				16A5FF702F0A166D0079078D /* LaserTraceTest.app */,
+				16A5FF882F0A16700079078D /* LaserTraceTestTests.xctest */,
+				16A5FF922F0A16700079078D /* LaserTraceTestUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		16A5FF6F2F0A166D0079078D /* LaserTraceTest */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 16A5FFA02F0A16700079078D /* Build configuration list for PBXNativeTarget "LaserTraceTest" */;
+			buildPhases = (
+				16A5FF6C2F0A166D0079078D /* Sources */,
+				16A5FF6D2F0A166D0079078D /* Frameworks */,
+				16A5FF6E2F0A166D0079078D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LaserTraceTest;
+			packageProductDependencies = (
+			);
+			productName = LaserTraceTest;
+			productReference = 16A5FF702F0A166D0079078D /* LaserTraceTest.app */;
+			productType = "com.apple.product-type.application";
+		};
+		16A5FF872F0A16700079078D /* LaserTraceTestTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 16A5FFA12F0A16700079078D /* Build configuration list for PBXNativeTarget "LaserTraceTestTests" */;
+			buildPhases = (
+				16A5FF842F0A16700079078D /* Sources */,
+				16A5FF852F0A16700079078D /* Frameworks */,
+				16A5FF862F0A16700079078D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				16A5FF8A2F0A16700079078D /* PBXTargetDependency */,
+			);
+			name = LaserTraceTestTests;
+			packageProductDependencies = (
+			);
+			productName = LaserTraceTestTests;
+			productReference = 16A5FF882F0A16700079078D /* LaserTraceTestTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		16A5FF912F0A16700079078D /* LaserTraceTestUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 16A5FFA22F0A16700079078D /* Build configuration list for PBXNativeTarget "LaserTraceTestUITests" */;
+			buildPhases = (
+				16A5FF8E2F0A16700079078D /* Sources */,
+				16A5FF8F2F0A16700079078D /* Frameworks */,
+				16A5FF902F0A16700079078D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				16A5FF942F0A16700079078D /* PBXTargetDependency */,
+			);
+			name = LaserTraceTestUITests;
+			packageProductDependencies = (
+			);
+			productName = LaserTraceTestUITests;
+			productReference = 16A5FF922F0A16700079078D /* LaserTraceTestUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		16DC688D2D4DAFA000F7C98B /* LaserTrace */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 16DC68BB2D4DAFA200F7C98B /* Build configuration list for PBXNativeTarget "LaserTrace" */;
+			buildPhases = (
+				16DC688A2D4DAFA000F7C98B /* Sources */,
+				16DC688B2D4DAFA000F7C98B /* Frameworks */,
+				16DC688C2D4DAFA000F7C98B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				16DC68902D4DAFA000F7C98B /* LaserTrace */,
+			);
+			name = LaserTrace;
+			packageProductDependencies = (
+			);
+			productName = LaserTrace;
+			productReference = 16DC688E2D4DAFA000F7C98B /* LaserTrace.app */;
+			productType = "com.apple.product-type.application";
+		};
+		16DC68A62D4DAFA200F7C98B /* LaserTraceTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 16DC68BE2D4DAFA200F7C98B /* Build configuration list for PBXNativeTarget "LaserTraceTests" */;
+			buildPhases = (
+				16DC68A32D4DAFA200F7C98B /* Sources */,
+				16DC68A42D4DAFA200F7C98B /* Frameworks */,
+				16DC68A52D4DAFA200F7C98B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				16DC68A92D4DAFA200F7C98B /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				16DC68AA2D4DAFA200F7C98B /* LaserTraceTests */,
+			);
+			name = LaserTraceTests;
+			packageProductDependencies = (
+			);
+			productName = LaserTraceTests;
+			productReference = 16DC68A72D4DAFA200F7C98B /* LaserTraceTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		16DC68B02D4DAFA200F7C98B /* LaserTraceUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 16DC68C12D4DAFA200F7C98B /* Build configuration list for PBXNativeTarget "LaserTraceUITests" */;
+			buildPhases = (
+				16DC68AD2D4DAFA200F7C98B /* Sources */,
+				16DC68AE2D4DAFA200F7C98B /* Frameworks */,
+				16DC68AF2D4DAFA200F7C98B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				16DC68B32D4DAFA200F7C98B /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				16DC68B42D4DAFA200F7C98B /* LaserTraceUITests */,
+			);
+			name = LaserTraceUITests;
+			packageProductDependencies = (
+			);
+			productName = LaserTraceUITests;
+			productReference = 16DC68B12D4DAFA200F7C98B /* LaserTraceUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		16DC68862D4DAFA000F7C98B /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2620;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					16A5FF6F2F0A166D0079078D = {
+						CreatedOnToolsVersion = 26.2;
+					};
+					16A5FF872F0A16700079078D = {
+						CreatedOnToolsVersion = 26.2;
+						TestTargetID = 16A5FF6F2F0A166D0079078D;
+					};
+					16A5FF912F0A16700079078D = {
+						CreatedOnToolsVersion = 26.2;
+						TestTargetID = 16A5FF6F2F0A166D0079078D;
+					};
+					16DC688D2D4DAFA000F7C98B = {
+						CreatedOnToolsVersion = 16.2;
+					};
+					16DC68A62D4DAFA200F7C98B = {
+						CreatedOnToolsVersion = 16.2;
+						TestTargetID = 16DC688D2D4DAFA000F7C98B;
+					};
+					16DC68B02D4DAFA200F7C98B = {
+						CreatedOnToolsVersion = 16.2;
+						TestTargetID = 16DC688D2D4DAFA000F7C98B;
+					};
+				};
+			};
+			buildConfigurationList = 16DC68892D4DAFA000F7C98B /* Build configuration list for PBXProject "LaserTrace" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 16DC68852D4DAFA000F7C98B;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 16DC688F2D4DAFA000F7C98B /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				16DC688D2D4DAFA000F7C98B /* LaserTrace */,
+				16DC68A62D4DAFA200F7C98B /* LaserTraceTests */,
+				16DC68B02D4DAFA200F7C98B /* LaserTraceUITests */,
+				16A5FF6F2F0A166D0079078D /* LaserTraceTest */,
+				16A5FF872F0A16700079078D /* LaserTraceTestTests */,
+				16A5FF912F0A16700079078D /* LaserTraceTestUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		16A5FF6E2F0A166D0079078D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		16A5FF862F0A16700079078D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		16A5FF902F0A16700079078D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		16DC688C2D4DAFA000F7C98B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		16DC68A52D4DAFA200F7C98B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		16DC68AF2D4DAFA200F7C98B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		16A5FF6C2F0A166D0079078D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		16A5FF842F0A16700079078D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		16A5FF8E2F0A16700079078D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		16DC688A2D4DAFA000F7C98B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		16DC68A32D4DAFA200F7C98B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		16DC68AD2D4DAFA200F7C98B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		16A5FF8A2F0A16700079078D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 16A5FF6F2F0A166D0079078D /* LaserTraceTest */;
+			targetProxy = 16A5FF892F0A16700079078D /* PBXContainerItemProxy */;
+		};
+		16A5FF942F0A16700079078D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 16A5FF6F2F0A166D0079078D /* LaserTraceTest */;
+			targetProxy = 16A5FF932F0A16700079078D /* PBXContainerItemProxy */;
+		};
+		16DC68A92D4DAFA200F7C98B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 16DC688D2D4DAFA000F7C98B /* LaserTrace */;
+			targetProxy = 16DC68A82D4DAFA200F7C98B /* PBXContainerItemProxy */;
+		};
+		16DC68B32D4DAFA200F7C98B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 16DC688D2D4DAFA000F7C98B /* LaserTrace */;
+			targetProxy = 16DC68B22D4DAFA200F7C98B /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		16A5FF9A2F0A16700079078D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 8U334GQKU5;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UIMainStoryboardFile = Main;
+				INFOPLIST_KEY_UIStatusBarHidden = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = KayGames.LaserTraceTest;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		16A5FF9B2F0A16700079078D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 8U334GQKU5;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UIMainStoryboardFile = Main;
+				INFOPLIST_KEY_UIStatusBarHidden = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = KayGames.LaserTraceTest;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		16A5FF9C2F0A16700079078D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 8U334GQKU5;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = KayGames.LaserTraceTestTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LaserTraceTest.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LaserTraceTest";
+			};
+			name = Debug;
+		};
+		16A5FF9D2F0A16700079078D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 8U334GQKU5;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = KayGames.LaserTraceTestTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LaserTraceTest.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LaserTraceTest";
+			};
+			name = Release;
+		};
+		16A5FF9E2F0A16700079078D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 8U334GQKU5;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = KayGames.LaserTraceTestUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = LaserTraceTest;
+			};
+			name = Debug;
+		};
+		16A5FF9F2F0A16700079078D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 8U334GQKU5;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = KayGames.LaserTraceTestUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = LaserTraceTest;
+			};
+			name = Release;
+		};
+		16DC68B92D4DAFA200F7C98B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 8U334GQKU5;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MERGED_BINARY_TYPE = automatic;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		16DC68BA2D4DAFA200F7C98B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 8U334GQKU5;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MERGED_BINARY_TYPE = automatic;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		16DC68BC2D4DAFA200F7C98B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = LaserTrace/LaserTrace.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LaserTrace/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = LaserTrace;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UIStatusBarHidden = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = KayGames.LaserTrace;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		16DC68BD2D4DAFA200F7C98B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = LaserTrace/LaserTrace.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LaserTrace/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = LaserTrace;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UIStatusBarHidden = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = KayGames.LaserTrace;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		16DC68BF2D4DAFA200F7C98B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = KayGames.LaserTraceTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LaserTrace.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LaserTrace";
+			};
+			name = Debug;
+		};
+		16DC68C02D4DAFA200F7C98B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = KayGames.LaserTraceTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LaserTrace.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LaserTrace";
+			};
+			name = Release;
+		};
+		16DC68C22D4DAFA200F7C98B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = KayGames.LaserTraceUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = LaserTrace;
+			};
+			name = Debug;
+		};
+		16DC68C32D4DAFA200F7C98B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = KayGames.LaserTraceUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = LaserTrace;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		16A5FFA02F0A16700079078D /* Build configuration list for PBXNativeTarget "LaserTraceTest" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				16A5FF9A2F0A16700079078D /* Debug */,
+				16A5FF9B2F0A16700079078D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		16A5FFA12F0A16700079078D /* Build configuration list for PBXNativeTarget "LaserTraceTestTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				16A5FF9C2F0A16700079078D /* Debug */,
+				16A5FF9D2F0A16700079078D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		16A5FFA22F0A16700079078D /* Build configuration list for PBXNativeTarget "LaserTraceTestUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				16A5FF9E2F0A16700079078D /* Debug */,
+				16A5FF9F2F0A16700079078D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		16DC68892D4DAFA000F7C98B /* Build configuration list for PBXProject "LaserTrace" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				16DC68B92D4DAFA200F7C98B /* Debug */,
+				16DC68BA2D4DAFA200F7C98B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		16DC68BB2D4DAFA200F7C98B /* Build configuration list for PBXNativeTarget "LaserTrace" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				16DC68BC2D4DAFA200F7C98B /* Debug */,
+				16DC68BD2D4DAFA200F7C98B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		16DC68BE2D4DAFA200F7C98B /* Build configuration list for PBXNativeTarget "LaserTraceTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				16DC68BF2D4DAFA200F7C98B /* Debug */,
+				16DC68C02D4DAFA200F7C98B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		16DC68C12D4DAFA200F7C98B /* Build configuration list for PBXNativeTarget "LaserTraceUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				16DC68C22D4DAFA200F7C98B /* Debug */,
+				16DC68C32D4DAFA200F7C98B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 16DC68862D4DAFA000F7C98B /* Project object */;
+}

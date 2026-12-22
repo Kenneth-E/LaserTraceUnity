@@ -1,0 +1,24 @@
+{
+    "name": "LaserTrace.Tests.PlayMode",
+    "rootNamespace": "LaserTrace.Tests.PlayMode",
+    "references": [
+        "LaserTrace.Core",
+        "LaserTrace.Presentation",
+        "UnityEngine.UI",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

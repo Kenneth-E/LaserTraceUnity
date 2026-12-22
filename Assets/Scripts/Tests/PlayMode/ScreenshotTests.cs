@@ -1,0 +1,141 @@
+using System;
+using System.Collections;
+using System.IO;
+using LaserTrace.Core;
+using LaserTrace.Presentation;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace LaserTrace.Tests.PlayMode
+{
+    public class ScreenshotTests
+    {
+        private const string OutDir = @"C:\Users\Kenneth\.gemini\antigravity\brain\c4e0d6e7-6947-48be-9249-ad5cf828ac93\scratch\shots4";
+
+        [SetUp]
+        public void SetUp()
+        {
+            Directory.CreateDirectory(OutDir);
+            string json = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Levels/grids.json").text;
+            GameContext.Initialize(json, new InMemoryProgressStore());
+        }
+
+        private static IEnumerator Shot(string name)
+        {
+            Camera camera = Camera.main;
+            var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32);
+            foreach (Canvas canvas in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+            {
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = camera;
+                canvas.planeDistance = 1f;
+                canvas.sortingOrder = 100;
+            }
+            Canvas.ForceUpdateCanvases();
+            camera.targetTexture = rt;
+            camera.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            camera.targetTexture = null;
+            File.WriteAllBytes(Path.Combine(OutDir, name + ".png"), tex.EncodeToPNG());
+            UnityEngine.Object.Destroy(tex);
+            UnityEngine.Object.Destroy(rt);
+            yield return null;
+        }
+
+        private static IEnumerator Load(string scene)
+        {
+            SceneManager.LoadScene(scene);
+            yield return null;
+            yield return null;
+            yield return null;
+        }
+
+        private static T Find<T>(string name) where T : Component
+        {
+            foreach (T c in Resources.FindObjectsOfTypeAll<T>())
+                if (c.name == name && c.gameObject.scene == SceneManager.GetActiveScene()) return c;
+            Assert.Fail("missing " + name);
+            return null;
+        }
+
+        [UnityTest]
+        public IEnumerator StoryScreenshots()
+        {
+            // 1. Menu
+            yield return Load(SceneNames.Menu);
+            yield return Shot("1_menu_story");
+
+            // 2. Facility Entrance
+            yield return Load(SceneNames.Facility);
+            var world = UnityEngine.Object.FindFirstObjectByType<StoryWorld>();
+            yield return new WaitUntil(() => world.IsReady);
+            yield return Shot("2_facility_entrance");
+
+            // 3. Open E1 panel
+            StoryPanel e1 = null;
+            foreach (StoryPanel p in world.Panels) if (p.panelId == "E1") e1 = p;
+            world.Player.Teleport(new Vector2(0f, -3.3f));
+            yield return null;
+            world.UsePanel(e1);
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("3_facility_panel_screen");
+
+            // 4. Solve E1 and wait for auto-close
+            Pos exit = new Pos(4, 2);
+            GameObject cellTarget = world.Screen.Board.GetCell(exit).gameObject;
+            UnityEngine.EventSystems.ExecuteEvents.Execute(cellTarget, new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current), UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+            yield return null;
+            Find<Button>("ConfirmButton").onClick.Invoke();
+            yield return new WaitForSeconds(3.0f);
+            yield return new WaitUntil(() => !world.Screen.IsOpen);
+            yield return Shot("4_facility_door_opened");
+
+            // 5. Walk player through opened door into Central Hub
+            world.Player.Teleport(new Vector2(0f, 6f));
+            Find<CameraFollow>("Main Camera").SnapToTarget();
+            yield return null;
+            yield return Shot("5_facility_hub");
+
+            // 6. Walk player into Mirror Hall Chamber 1 (between M1 and M2)
+            world.Player.Teleport(new Vector2(-16f, 6f));
+            Find<CameraFollow>("Main Camera").SnapToTarget();
+            yield return null;
+            yield return Shot("6_facility_mirror_hall");
+
+            // 7. Pause menu showing Reset Facility button
+            world.SetPaused(true);
+            yield return null;
+            yield return Shot("7_facility_pause_menu");
+            world.SetPaused(false);
+
+            // 8. Hub branch panel routed to the vault, then the vault itself
+            world.Progress.SolveStoryPanel("H1");
+            world.Progress.SetStoryChoice("H1", 2);
+            world.RefreshAll(false);
+            world.Player.Teleport(new Vector2(0f, 7.5f));
+            Find<CameraFollow>("Main Camera").SnapToTarget();
+            yield return null;
+            yield return Shot("8_hub_branch_panel");
+            world.Player.Teleport(new Vector2(9.5f, -9f));
+            Find<CameraFollow>("Main Camera").SnapToTarget();
+            yield return null;
+            yield return Shot("9_vault");
+
+            // 9. The map (only visited rooms)
+            world.Progress.VisitStoryRoom("west_corridor");
+            world.Progress.VisitStoryRoom("mirror_1");
+            world.Progress.VisitStoryRoom("east_corridor");
+            world.Progress.VisitStoryRoom("relay");
+            Find<MapScreen>("MapScreen").Open(world);
+            yield return null;
+            yield return Shot("10_map");
+        }
+    }
+}
