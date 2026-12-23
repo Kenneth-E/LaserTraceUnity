@@ -13,10 +13,11 @@ MonoBehaviour:
   m_Name: R1
   m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
   kind: 0
-  note: PLACEHOLDER. Relay Station teaches teleporters. Replace with the wing's sequence.
+  note: Relay 1/4 'Hop'. A teleporter swallows the beam and lets it out of its twin,
+    still travelling the same way. Straight across is wrong. (Idea RS1)
   rows:
-  - . E . . .
   - . . . . .
-  - . t0 . t0 .
   - . . . . .
+  - E t0 . . .
+  - . . . t0 .
   - . . . . .

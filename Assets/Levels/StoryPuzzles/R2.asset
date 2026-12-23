@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: R2
   m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
   kind: 0
-  note: 'PLACEHOLDER. Second Relay panel: same teleporter idea, mirrored. Replace
-    with something that twists it.'
+  note: Relay 2/4 'Over the Wall'. A teleport skips everything between the pads,
+    even a wall that would bounce the beam home. (Idea RS2)
   rows:
-  - . . . E .
   - . . . . .
-  - . t0 . t0 .
+  - . . . . .
+  - E t0 # t0 .
   - . . . . .
   - . . . . .

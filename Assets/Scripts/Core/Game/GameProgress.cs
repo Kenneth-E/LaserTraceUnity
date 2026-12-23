@@ -235,6 +235,55 @@ namespace LaserTrace.Core
             return improved;
         }
 
+        // ------------------------------------------------------------------ deduce it
+
+        /// <summary>Deduce-it levels are shown in the same sets of five as the campaign.</summary>
+        public int HiddenSetCount
+        {
+            get { return (_catalog.HiddenLevelCount + _rules.LevelsPerSet - 1) / _rules.LevelsPerSet; }
+        }
+
+        public List<int> HiddenLevelsInSet(int set)
+        {
+            var levels = new List<int>();
+            int first = set * _rules.LevelsPerSet + 1;
+            int last = Math.Min(first + _rules.LevelsPerSet - 1, _catalog.HiddenLevelCount);
+            for (int level = first; level <= last; level++) levels.Add(level);
+            return levels;
+        }
+
+        public int GetHiddenStars(int level)
+        {
+            int stars;
+            return Data.HiddenStars.TryGetValue(level, out stars) ? stars : 0;
+        }
+
+        public int GetHiddenStarsForSet(int set)
+        {
+            int total = 0;
+            foreach (int level in HiddenLevelsInSet(set)) total += GetHiddenStars(level);
+            return total;
+        }
+
+        /// <summary>Deduce-it level 1 is always open; each later one opens when the previous one has been solved.</summary>
+        public bool IsHiddenLevelUnlocked(int level)
+        {
+            if (!_catalog.HasHiddenLevel(level)) return false;
+            if (Data.UnlockAllLevels || level == 1) return true;
+            return GetHiddenStars(level - 1) > 0;
+        }
+
+        /// <summary>Saves the stars for a solved deduce-it level (keeping the best). Returns true if this improved the record.</summary>
+        public bool RecordHiddenResult(int level, int stars)
+        {
+            if (stars < 1) return false;
+            stars = Math.Min(3, stars);
+            bool improved = stars > GetHiddenStars(level);
+            if (improved) Data.HiddenStars[level] = stars;
+            Save();
+            return improved;
+        }
+
         // ------------------------------------------------------------------ story
 
         public bool HasStory { get { return Data.StoryStarted; } }

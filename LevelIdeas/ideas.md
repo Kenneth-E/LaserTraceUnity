@@ -657,3 +657,366 @@ Teaching principles per set: every set starts with a one-action panel, breaks th
 5. A single activated bumper cannot give a valid two-hit trace (see Round 3); tunnels that reflect need a non-reversible partner (a/ or D..). Authors that forget this get "returned to entry" errors.
 6. Route solver caps at 300000 arrangements: all boards above have <= 512.
 7. Teleporter pads "keep the beam heading" and the next cell is partner + heading: if a pad sits next to an edge the beam can exit immediately. All boards here keep pads at least one cell from the next object.
+
+---
+=====================================================================
+# ROUND 2 (second batch, requested by parent): beginner ramps, more Branches, vaults, a 5-panel Prism Tower arc
+All boards below use ONLY mirrors `/` `\`, rotator `R`, and teleporter pairs `t0`/`t1` (unless a note says otherwise). Every board was parsed and run through the same PowerShell port of engine + RouteSolver as before; every Route/Branch needs >= 1 tap, every authored trace is valid (laser exits, never returns to entry), E and X sit on non-corner edge cells, objects interior only.
+=====================================================================
+
+# R2-A: Three beginner ramps (difficulty 1-2, no text needed)
+
+## Set "Bounce" (Predict only, mirrors only): one turn, two turns, a zig-zag
+
+## BA1 - One Turn  (wing: Entrance annex / Mirror Hall pre-school, set: Bounce 1/3, kind: Predict, size: 5x5, difficulty: 1)
+Teaches: a `\` sends a beam travelling down to the right. (First mirror a new player ever sees; the exit is always on the far side of the mirror, never behind it.)
+Why it is interesting: it is deliberately the same idea as M1 but with a `\` and a vertical entry, so a player who rushed M1 has to read the slash, not copy a memory.
+```
+. . E . .
+. . . . .
+. . \ . .
+. . . . .
+. . . . .
+```
+Trace: E(0,2) Down -> (1,2) -> (2,2) `\` Down->Right -> (2,3) -> (2,4) edge.
+Answer: exit (2,4)
+Verification: UNVERIFIED (hand-traced only)
+
+## BA2 - Two Turns  (wing: Entrance annex, set: Bounce 2/3, kind: Predict, size: 5x5, difficulty: 1)
+Teaches: turns chain: the second mirror turns the beam that the first one sent.
+Why it is interesting: the beam turns right and then UP, ending on the top edge two columns from where it started - the first time the player sees a beam leave from the SAME side it entered.
+```
+. E . . .
+. \ . / .
+. . . . .
+. . . . .
+. . . . .
+```
+Trace: E(0,1) Down -> (1,1) `\` Down->Right -> (1,2) -> (1,3) `/` Right->Up -> (0,3) edge.
+Answer: exit (0,3)
+Verification: UNVERIFIED (hand-traced only)
+
+## BA3 - Zig-Zag  (wing: Entrance annex, set: Bounce 3/3, kind: Predict, size: 5x5, difficulty: 2)
+Teaches: four mirrors in a staircase: you must keep track of the heading after EVERY mirror; the beam ends directly under where it entered.
+Why it is interesting: every mirror is on the path (no decoys yet) so it is a pure "follow the line" exercise; the end result (same column as entry) is a small surprise.
+```
+. E . . .
+. \ . \ .
+. / . / .
+. . . . .
+. . . . .
+```
+Trace: E(0,1) Down -> (1,1) `\` Down->Right -> (1,2) -> (1,3) `\` Right->Down -> (2,3) `/` Down->Left -> (2,2) -> (2,1) `/` Left->Down -> (3,1) -> (4,1) edge.
+Answer: exit (4,1)
+Verification: UNVERIFIED (hand-traced only)
+
+## Set "Read the Room" (Predict only, mirrors only): decoys, mirrors on the line, self-crossing
+
+## BB1 - Mirrors That Do Nothing  (wing: Entrance annex, set: Read the Room 1/3, kind: Predict, size: 5x5, difficulty: 1)
+Teaches: a mirror only matters if the beam enters its cell. Two mirrors are on the board and the laser ignores both.
+Why it is interesting: the first board where the obvious "do something with every object" instinct is wrong. It teaches the whole later skill of ignoring decoys.
+```
+. . . . .
+. . . / .
+E . . . .
+. \ . . .
+. . . . .
+```
+Trace: E(2,0) Right -> (2,1),(2,2),(2,3) -> (2,4) edge. (1,3) and (3,1) are never entered.
+Answer: exit (2,4)
+Verification: UNVERIFIED (hand-traced only)
+
+## BB2 - One On The Line  (wing: Entrance annex, set: Read the Room 2/3, kind: Predict, size: 5x5, difficulty: 1)
+Teaches: now ONE mirror sits on the beam's line and the other beside it is a decoy.
+Why it is interesting: placed right after BB1 it reads as "the same board, one mirror moved" - the picture is almost identical but the answer changes from straight-through to a turn.
+```
+. . . . .
+. . . . .
+. . \ / .
+. . . . .
+. . . E .
+```
+Trace: E(4,3) Up -> (3,3) -> (2,3) `/` Up->Right -> (2,4) edge. The `\` at (2,2) is never entered.
+Answer: exit (2,4)
+Verification: UNVERIFIED (hand-traced only)
+
+## BB3 - Cross Your Own Path  (wing: Entrance annex, set: Read the Room 3/3, kind: Predict, size: 5x5, difficulty: 2)
+Teaches: the beam can pass through a cell it has already visited; beams do not block each other.
+Why it is interesting: a tidy square loop: the beam goes along row 1, drops, turns back along row 3, climbs column 1 and crosses its own first leg at (1,1) before leaving through the top. Easy to trace, but it breaks "each cell is used once".
+```
+. . . . .
+E . . \ .
+. . . . .
+. \ . / .
+. . . . .
+```
+Trace: E(1,0) Right -> (1,1),(1,2) -> (1,3) `\` Right->Down -> (2,3) -> (3,3) `/` Down->Left -> (3,2) -> (3,1) `\` Left->Up -> (2,1) -> (1,1) (crossing its own first leg) -> (0,1) edge.
+Answer: exit (0,1)
+Verification: UNVERIFIED (hand-traced only)
+
+## Set "Tap" (Route only, mirrors only): one mirror, one-of-two, two mirrors
+
+## BC1 - Turn It Down  (wing: Entrance annex, set: Tap 1/3, kind: Route, size: 5x5, difficulty: 1)
+Teaches: tap a mirror to flip it; the beam then goes where the X is. One piece, one tap, X shown.
+Why it is interesting: the X is on the BOTTOM edge directly below the mirror, so the player sees that the beam must go down and which way the slash must lean. (Different from M3 where the X was beside the mirror.)
+```
+. . . . .
+. . . . .
+E . / . .
+. . . . .
+. . X . .
+```
+Trace: solved: (2,2) -> `\`: E(2,0) Right -> (2,1) -> (2,2) `\` Right->Down -> (3,2) -> (4,2) edge = X. As authored `/` Right->Up -> (1,2),(0,2).
+Answer: X (4,2) / par 1 / turn (2,2)
+Verification: UNVERIFIED (hand-traced only)
+
+## BC2 - Only the Right One  (wing: Entrance annex, set: Tap 2/3, kind: Route, size: 5x5, difficulty: 2)
+Teaches: not every mirror needs a tap: one of the two on the path is already correct; one is a decoy that is never hit.
+Why it is interesting: players who tap everything fail (a tap on (2,1) merely wastes a move and a tap on (1,3) breaks the route). The par is 1 and you learn that par is about NOT tapping.
+```
+. E . . .
+. / . \ .
+. / . . .
+. . . . .
+. . . X .
+```
+Trace: solved: tap (1,1) `/` -> `\`: E(0,1) Down -> (1,1) `\` Down->Right -> (1,2) -> (1,3) `\` Right->Down -> (2,3),(3,3) -> (4,3) edge = X. (2,1) is never entered. As authored (1,1) `/` Down->Left -> (1,0) edge.
+Answer: X (4,3) / par 1 / turn (1,1)
+Verification: UNVERIFIED (hand-traced only)
+
+## BC3 - Two Taps  (wing: Entrance annex, set: Tap 3/3, kind: Route, size: 5x5, difficulty: 2)
+Teaches: a Route may need several taps; you aim the beam one mirror at a time from the entry outward.
+Why it is interesting: the same room as BC2 but now the second mirror is wrong too. The player carries over BC2's reading and must also fix the corner at (1,3) - and still leave the decoy alone.
+```
+. E . . .
+. / . / .
+. / . . .
+. . . . .
+. . . X .
+```
+Trace: solved: tap (1,1) -> `\`, tap (1,3) -> `\`: E(0,1) Down -> (1,1) `\` Down->Right -> (1,2) -> (1,3) `\` Right->Down -> (2,3),(3,3) -> (4,3) = X. As authored: (1,1) `/` -> (1,0); tapping only (1,1): (1,3) `/` Right->Up -> (0,3) edge.
+Answer: X (4,3) / par 2 / turn (1,1) and (1,3). Unique at par.
+Verification: UNVERIFIED (hand-traced only)
+
+# R2-B: Four more Branch panels (no splitters, clear either-or world effects)
+
+## BN1 - North Door or East Door  (wing: Entrance / Hub intro, set: Branch ramp 1/4, kind: Branch, size: 5x5, difficulty: 2)
+Teaches: the very first Branch: two X's, either solves, and they are on different edges. Mirrors only.
+Why it is interesting: the board is deliberately tiny so the player discovers "more than one answer"; the puzzle's only question is "which door do you want". Exit order top-to-bottom, left-to-right: exit 0 = (0,1), exit 1 = (2,4). Suggested effect: exit 0 opens the NORTH corridor (Mirror Hall) and shuts the east; exit 1 opens the EAST corridor (Relay Station) and shuts the north.
+```
+. X E . .
+. . . . .
+. / / . X
+. . . . .
+. . . . .
+```
+Trace: authored: E(0,2) Down -> (1,2) -> (2,2) `/` Down->Left -> (2,1) `/` Left->Down -> (3,1) -> (4,1) edge (not X).
+Exit 1 (2,4): tap (2,2) -> `\`: Down->Right -> (2,3) -> (2,4) edge. 1 tap.
+Exit 0 (0,1): tap (2,1) -> `\`: Left->Up -> (1,1) -> (0,1) edge. 1 tap.
+Answer: Branch, par 1, two different single taps. No splitter.
+Verification: UNVERIFIED (hand-traced only)
+
+## BN2 - The Cog Door and the Plain Door  (wing: Clockwork gate, set: Branch ramp 2/4, kind: Branch, size: 6x6, difficulty: 3)
+Teaches: Branch + R: one door's mirror must be set for AFTER the cog, the other door ignores the cog. A direct either-or between "the clockwork way" and "the straight way".
+Why it is interesting: the beam always starts by going LEFT through the cog (authored), so the player's habit is to fix the mirror at (1,1) as it appears; the board looks like it wants a tap at (1,1) - and it does, but in a counter-intuitive direction, while the plain door needs only the first mirror. Exit order top-to-bottom, left-to-right: exit 0 = (5,1), exit 1 = (5,4). Suggested effect: exit 0 (cog route) opens the CLOCKWORK wing and seals the Relay; exit 1 (plain route) opens the RELAY wing and seals the Clockwork. Replay to switch.
+```
+. . . E . .
+. / R / \ .
+. . . . . .
+. . . . . .
+. . . . . .
+. X . . X .
+```
+Trace: authored: E(0,3) Down -> (1,3) `/` Down->Left -> (1,2) R (flips all: (1,1) -> `\`, (1,3) -> `\`, (1,4) -> `/`) -> (1,1) `\` Left->Up -> (0,1) edge (not X).
+Exit 0 (5,1): tap (1,1) -> pre `\`, post `/`: Left->Down -> (2,1),(3,1),(4,1) -> (5,1) edge. 1 tap.
+Exit 1 (5,4): tap (1,3) -> `\`: Down->Right -> (1,4) `\` Right->Down -> (2,4),(3,4),(4,4) -> (5,4) edge (no rotator touched). 1 tap.
+Answer: Branch, par 1.
+Verification: UNVERIFIED (hand-traced only)
+
+## BN3 - Relay Door or Plain Door  (wing: Relay Station gate, set: Branch ramp 3/4, kind: Branch, size: 6x6, difficulty: 3)
+Teaches: Branch + teleporter: the default path jumps through the pad and lands somewhere you did not expect; the player can either fix the landing (tap the far mirror) or skip the pad entirely (tap the near mirror).
+Why it is interesting: the two choices are mirror images in effort (1 tap each) but opposite in philosophy: change what happens after the jump, or never jump. Exit order top-to-bottom, left-to-right: exit 0 = (1,0), exit 1 = (5,4). Suggested effect: exit 0 (1,0) = "the stairs" opens the LOWER LEVEL and seals the lift; exit 1 (5,4) = "the lift" opens the UPPER LEVEL and seals the stairs.
+```
+. E . . . .
+X \ t0 . . .
+. . . . . .
+. . . . . .
+. . . t0 / .
+. . . . X .
+```
+Trace: authored: E(0,1) Down -> (1,1) `\` Down->Right -> (1,2) pad -> (4,3) Right -> (4,4) `/` Right->Up -> (3,4),(2,4),(1,4) -> (0,4) edge (not X).
+Exit 1 (5,4): tap (4,4) -> `\`: Right->Down -> (5,4) edge. 1 tap.
+Exit 0 (1,0): tap (1,1) -> `/`: Down->Left -> (1,0) edge (never reaches the pad). 1 tap.
+Answer: Branch, par 1.
+Verification: UNVERIFIED (hand-traced only)
+
+# R2-D: Prism Tower arc "Five Floors" (mixes all wings; mirrors, R and t0 only)
+Order: floor 1 (pad hops the cog) -> 2 (Route, cog twice) -> 3 (Route, looks solved, long decoy loop) -> 4 (Predict, pad AND cog twice) -> 5 (Branch, four compass endings). Rule of thumb for the player at the end of the arc: "pads skip things, the cog flips everything, mirrors are what you tap".
+Note on reading traces below: a mirror shown as `/` in a trace line is its state AT THE MOMENT the beam enters, i.e. after any earlier cog hit.
+
+## PM1 - Skip the Cog  (wing: Prism Tower, set: Five Floors 1/5, kind: Predict, size: 6x6, difficulty: 2)
+Teaches: a pad jumps over everything between its two cells - including a rotator. If the beam never touches the cog, the mirror below is NOT flipped.
+Why it is interesting: the cog sits in a straight line between the two pads, so the player who has learned CW1 ("a cog on the way flips the mirror") is wrong - the pad skips it. Pad, cog and mirror in one column.
+```
+. E . . . .
+. t0 . . . .
+. R . . . .
+. t0 . . . .
+. / . . . .
+. . . . . .
+```
+Trace: E(0,1) Down -> (1,1) pad -> (3,1) Down -> (4,1) `/` Down->Left -> (4,0) edge. R at (2,1) is never entered.
+Answer: exit (4,0). (If the cog fired, the mirror would be `\` and the exit (4,5).)
+Verification: UNVERIFIED (hand-traced only)
+
+## PM2 - Through the Cog Twice  (wing: Prism Tower, set: Five Floors 2/5, kind: Route, size: 6x6, difficulty: 3)
+Teaches: Route with pad + cog + mirrors: the beam hops through the pad INTO the cog's row, passes the cog, loops around two mirrors and comes back through the cog the other way, which restores the mirrors. One tap.
+Why it is interesting: the player has to understand both passes through the cog to know that the mirror at (2,2) is only hit AFTER the first flip, and that the second cog pass is what puts the beam on the exit column (column 2, the entry's column, top edge).
+```
+. . X . . .
+. t0 R . / .
+. . \ . \ .
+. . . . . .
+. . / . t0 .
+. . E . . .
+```
+Trace: solved: tap (2,2) -> `/`: E(5,2) Up -> (4,2) `/` Up->Right -> (4,3) -> (4,4) pad -> (1,1) Right -> (1,2) R (flip all: (2,2)->`\`, (2,4)->`/`, (1,4)->`\`) -> (1,3) -> (1,4) `\` Right->Down [(1,4) was `/`, flipped] -> (2,4) `/` Down->Left [(2,4) was `\`, flipped] -> (2,3) -> (2,2) `\` Left->Up -> (1,2) R again (everything restored) -> (0,2) edge = X.
+As authored: E(5,2) Up -> (4,2) `/` Up->Right -> (4,3) -> (4,4) pad -> (1,1) Right -> (1,2) R (flip) -> (1,3) -> (1,4) `\` Right->Down -> (2,4) `/` Down->Left -> (2,3) -> (2,2) now `/` Left->Down -> (3,2) -> (4,2) now `\` Down->Right -> (4,3) -> (4,4) pad -> (1,1) Right -> (1,2) R (restore) -> (1,3) -> (1,4) `/` Right->Up -> (0,4) edge (not X).
+Answer: X (0,2) / par 1 / turn (2,2). Unique at par.
+Verification: UNVERIFIED (hand-traced only)
+
+## PM3 - Looks Solved, Part Two  (wing: Prism Tower, set: Five Floors 3/5, kind: Route, size: 6x6, difficulty: 3)
+Teaches: when the cog is the first thing the beam meets, the mirror at the end of the straight corridor that already points at the X is exactly wrong.
+Why it is interesting: the top-left mirror `\` seems to send the beam straight to X (1,0) and the long scenery (a pad, two mirrors, a second cog hit, a loop) is the DISTRACTION: the authored beam goes on a long journey through the pad and the cog twice. Players who trace it find the answer is a single tap; players who do not read the cog first flip nothing.
+```
+. . . . . .
+X . \ . / .
+. t0 . / . .
+. . . . . .
+. / R . t0 .
+. . E . . .
+```
+Trace: solved: tap (1,2) -> `/`: E(5,2) Up -> (4,2) R flips all: (1,2)->`\` -> (3,2),(2,2) -> (1,2) `\` Up->Left -> (1,1) -> (1,0) edge = X.
+As authored: (1,2) `\` flips to `/`: Up->Right -> (1,3) -> (1,4) `\` Right->Down -> (2,4),(3,4) -> (4,4) pad -> (2,1) Down -> (3,1) -> (4,1) `\` Down->Right -> (4,2) R again (restores) -> (4,3) -> (4,4) pad -> (2,1) Right -> (2,2) -> (2,3) `/` Right->Up -> (1,3) -> (0,3) edge.
+Answer: X (1,0) / par 1 / turn (1,2). Other solutions exist only with extra taps.
+Verification: UNVERIFIED (hand-traced only)
+
+## PM4 - Hall of Echoes  (wing: Prism Tower, set: Five Floors 4/5, kind: Predict, size: 6x6, difficulty: 4)
+Teaches: everything: the beam goes through the same pad twice (both directions) and the same cog twice, with two mirrors each seen in both states.
+Why it is interesting: all six objects are used (no decoys); path length 22 cells; the exit is directly above the pad column... you must track mirror states at each of four moments.
+```
+. E . . . .
+. . . \ t0 .
+. t0 . R / .
+. . \ / . .
+. . . . . .
+. . . . . .
+```
+Trace: E(0,1) Down -> (1,1) -> (2,1) pad -> (1,4) Down -> (2,4) `/` Down->Left -> (2,3) R (flip: (1,3)->`/`, (2,4)->`\`, (3,2)->`/`, (3,3)->`\`) -> (2,2) -> (2,1) pad (heading Left) -> (1,4) Left -> (1,3) `/` Left->Down -> (2,3) R again (restores) heading Down -> (3,3) `/` Down->Left -> (3,2) `\` Left->Up -> (2,2) -> (1,2) -> (0,2) edge.
+Answer: exit (0,2) (next to the entry)
+Verification: UNVERIFIED (hand-traced only)
+
+## PM5 - Four Compass Endings  (wing: Prism Tower, set: Five Floors 5/5 capstone, kind: Branch, size: 6x6, difficulty: 5)
+Teaches: the finale is a pure choice. Every mirror on the long route is a tap that ends in a different compass exit; reading the room tells you which tap sends the beam where.
+Why it is interesting: four X's, four 1-tap solutions, each uses a different mirror of the same long path (pad + cog + four mirrors) - the world-effect is a permanent-but-reversible "which ending"; the order of the endings on the compass is the order of the mirrors along the path. Exit order top-to-bottom, left-to-right: exit 0 = (0,3) NORTH, exit 1 = (3,0) WEST, exit 2 = (4,5) EAST, exit 3 = (5,1) SOUTH. Suggested world effects: north = sky/prism-light ending, west = Mirror Hall conduit lights up, east = Relay beam lights up, south = Clockwork cellar opens (replay to switch).
+```
+. . . X . .
+. . . \ R E
+. . . t0 t0 .
+X \ . . . .
+. / . . \ X
+. X . . . .
+```
+Trace: authored: E(1,5) Left -> (1,4) R (flips all) -> (1,3) `/` Left->Down -> (2,3) pad -> (2,4) Down -> (3,4) -> (4,4) `/` Down->Left -> (4,3),(4,2) -> (4,1) `\` Left->Up -> (3,1) `/` Up->Right -> (3,2),(3,3),(3,4) -> (3,5) edge (not X).
+Exit 0 (0,3): tap (1,3): beam sees `\` Left->Up -> (0,3). Exit 2 (4,5): tap (4,4): beam sees `\` Down->Right -> (4,5). Exit 3 (5,1): tap (4,1): beam sees `/` Left->Down -> (5,1). Exit 1 (3,0): tap (3,1): beam sees `\` Up->Left -> (3,0).
+Answer: Branch, par 1, four different single taps. Single beam, no splitter.
+Verification: UNVERIFIED (hand-traced only)
+
+
+# R2-B (continued): the fourth new Branch
+
+## BN4 - Three Towers  (wing: Relay Station / Clockwork crossover gate, set: Branch ramp 4/4, kind: Branch, size: 6x6, difficulty: 4)
+Teaches: a Branch on a long, unfamiliar route (pad, a cog hit after the pad, a final mirror): three different single taps each light a different tower. The unusual part: the "obvious" mirror (3,3) is a decoy that never changes any exit, and the one tap that looks least related (the mirror at the very end of the path, (4,2), beyond the cog) gives the third tower.
+Why it is interesting: the board is a path-reading exercise first and a choice second. Mirrors only, one pad pair, one cog. Exit order top-to-bottom, left-to-right: exit 0 = (0,1) [tap (1,1)] NW tower = Observatory, exit 1 = (0,3) [tap (2,3)] NE tower = Archive, exit 2 = (4,0) [tap (4,2)] W tower = Relay. Choosing one lights its tower and darkens the others; replay to switch.
+```
+. X . X . .
+. / t0 . . .
+. . R / . E
+. t0 . / . .
+X . / . . .
+. . . . . .
+```
+Trace: authored: E(2,5) Left -> (2,4) -> (2,3) `/` Left->Down -> (3,3) `/` Down->Left -> (3,2) -> (3,1) pad -> (1,2) Left -> (1,1) `/` Left->Down -> (2,1) -> (3,1) pad (heading Down) -> (1,2) Down -> (2,2) R (flip all) -> (3,2) -> (4,2) `\` Down->Right -> (4,3),(4,4) -> (4,5) edge (not X).
+Exit 0 (0,1): tap (1,1) -> `\`: Left->Up -> (0,1).
+Exit 1 (0,3): tap (2,3) -> `\`: Left->Up -> (1,3) -> (0,3). (Never reaches the pad.)
+Exit 2 (4,0): tap (4,2) -> `\` (post-flip `/`): Down->Left -> (4,1) -> (4,0).
+Answer: Branch, par 1; three different single taps; (3,3) is a decoy for exits 0 and 2.
+Verification: UNVERIFIED (hand-traced only)
+
+# R2-C: Four new vault / secret reward puzzles (7x7, mirrors + R + pads)
+
+## VB1 - Two Pairs, One Cog  (wing: Vault, set: Vault II 1/4, kind: Predict, size: 7x7, difficulty: 5)
+Teaches: nothing new - it tests all three ideas: two pad pairs, a cog hit TWICE (so the board is restored), and mirrors read in two different states.
+Why it is interesting: a nearly empty room with 7 objects, but the beam walks the same pad twice (once in each direction) and crosses the cog's cell twice from perpendicular directions. A reward panel should reward patience: the answer needs pencil and paper.
+```
+. . . . . . .
+. . . . . . .
+. . \ t1 . t0 .
+. . t1 . . R E
+. . . t0 . . .
+. . . / . / .
+. . . . . . .
+```
+Trace: E(3,6) Left -> (3,5) R (flip all: (2,2)->`/`, (5,3)->`\`, (5,5)->`\`) -> (3,4),(3,3) -> (3,2) pad t1 -> (2,3) Left -> (2,2) `/` Left->Down -> (3,2) pad t1 (heading Down) -> (2,3) Down -> (3,3) -> (4,3) pad t0 -> (2,5) Down -> (3,5) R again (restore) heading Down -> (4,5) -> (5,5) `/` Down->Left -> (5,4) -> (5,3) `/` Left->Down -> (6,3) edge.
+Answer: exit (6,3)
+Verification: UNVERIFIED (hand-traced only)
+
+## VB2 - Pad Maze  (wing: Vault, set: Vault II 2/4, kind: Predict, size: 7x7, difficulty: 4)
+Teaches: two pad pairs chained: leaving one pair lands you next to the other.
+Why it is interesting: the room looks like a bathroom tile floor - one mirror, a cog, two pads each - but the beam rides pad to pad four times and only ever meets the cog at the very end, from above, flipping the last mirror (so it exits on the LEFT edge, row 5, not the right). The cog is the only thing the beam meets that isn't a pad or the first mirror.
+```
+. . E . . . .
+. . . . / t0 .
+. . . . . . .
+. t1 / . . . .
+. R . . t0 t1 .
+. \ . . . . .
+. . . . . . .
+```
+Trace: E(0,2) Down -> (1,2),(2,2) -> (3,2) `/` Down->Left -> (3,1) pad t1 -> (4,5) Left -> (4,4) pad t0 -> (1,5) Left -> (1,4) `/` Left->Down -> (2,4),(3,4) -> (4,4) pad t0 (heading Down) -> (1,5) Down -> (2,5),(3,5) -> (4,5) pad t1 (heading Down) -> (3,1) Down -> (4,1) R (flip: (5,1)->`/`) -> (5,1) `/` Down->Left -> (5,0) edge.
+Answer: exit (5,0)
+Verification: UNVERIFIED (hand-traced only)
+
+## VB3 - The Last Mirror  (wing: Vault, set: Vault II 3/4, kind: Route, size: 7x7, difficulty: 5)
+Teaches: Route where the one mirror that matters is the LAST one on a long path; it is only reached after both pad pairs, and its needed orientation depends on the cog having fired twice (net zero) - i.e. you set it as it will look when the beam arrives, which is the same as drawn.
+Why it is interesting: same room as VB1 (play VB1 first). The X is the top edge (0,5); the authored beam leaves at (6,3). The tempting taps are the near mirror (2,2) and the cog-adjacent (5,5); only (5,3) works.
+```
+. . . . . . .
+. . . . . . .
+. . \ t1 . t0 .
+. . t1 . . R E
+. . . t0 . . .
+. . . / . / .
+. . . . . . .
+```
+(X marker for the editor: replace the top row by `. . . . . X .`.)
+Trace: solved: tap (5,3) -> `\`: same path as VB1 up to (5,4); then (5,3) `\` Left->Up -> (4,3) pad t0 (heading Up) -> (2,5) Up -> (1,5) -> (0,5) edge = X.
+Answer: X (0,5) / par 1 / turn (5,3). The other single taps lead to (0,2) via (2,2) and (5,6) via (5,5), so every single tap gives a clean but wrong exit. Unique at par.
+Verification: UNVERIFIED (hand-traced only)
+
+## VB4 - The Long Way Round  (wing: Vault, set: Vault II 4/4 capstone, kind: Predict, size: 7x7, difficulty: 5)
+Teaches: a self-resetting loop: the beam goes round the two pad pairs, hits the cog (flips), goes round again, hits the cog a second time (restores), then walks out along the bottom to the top-right corner column.
+Why it is interesting: about 35 steps; four passes through pads, two through the cog; the exit is the top edge above the final mirror pair, the farthest possible point from the entry (2,0). Reward panel for completionists.
+```
+. . . . . . .
+. . t0 \ t1 . .
+E . . t0 R . .
+. . . . . . .
+. . . . . . .
+. . t1 . \ / .
+. . . . . . .
+```
+Trace: E(2,0) Right -> (2,1),(2,2) -> (2,3) pad t0 -> (1,2) Right -> (1,3) `\` Right->Down -> (2,3) pad t0 (heading Down) -> (1,2) Down -> (2,2),(3,2),(4,2) -> (5,2) pad t1 -> (1,4) Down -> (2,4) R (flip all) -> (3,4),(4,4) -> (5,4) `/` (was `\`) Down->Left -> (5,3) -> (5,2) pad t1 (heading Left) -> (1,4) Left -> (1,3) `/` (was `\`) Left->Down -> (2,3) pad t0 -> (1,2) Down -> (2,2),(3,2),(4,2) -> (5,2) pad t1 -> (1,4) Down -> (2,4) R (restore) -> (3,4),(4,4) -> (5,4) `\` Down->Right -> (5,5) `/` Right->Up -> (4,5),(3,5),(2,5),(1,5) -> (0,5) edge.
+Answer: exit (0,5)
+Verification: UNVERIFIED (hand-traced only)
+

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using LaserTrace.Core;
 using UnityEngine;
 using UnityEngine.UI;
@@ -7,28 +8,34 @@ using UnityEngine.UI;
 namespace LaserTrace.Presentation
 {
     /// <summary>
-    /// The full-screen view of one story panel. Predict panels: pick the exit(s) and confirm; a wrong guess shows where the laser
-    /// really went, then the panel resets for another try (no penalty, like The Witness). Route panels: turn pieces and fire.
+    /// The full-screen view of one story panel, with no words at all. Predict panels: pick the exit(s) and confirm (tick); a wrong
+    /// guess shows where the laser really went, then the panel resets for another try (no penalty, like The Witness). Route and
+    /// Branch panels: turn pieces and fire (play).
+    ///
+    /// Everything that used to be text is a picture: the header is a row of dots (the panel's set, in its wing's colour), the
+    /// buttons are icons, the result is a big tick or cross, and the tap counter is a row of dots against par with a gold star for
+    /// a flawless solve. The hint button does not explain anything: it pulses what you can interact with.
+    ///
     /// Solved panels can be reopened and replayed as often as you like: replaying never un-solves anything (except that a Branch
-    /// panel re-routes the world to whichever exit you pick this time). Instruction text is hidden unless the panel asks for it or
-    /// the player presses the ? button.
+    /// panel re-routes the world to whichever exit you pick this time).
     /// </summary>
     public sealed class PanelScreen : MonoBehaviour
     {
         [SerializeField] private GameObject root;
         [SerializeField] private BoardView board;
-        [SerializeField] private Text wingText;
-        [SerializeField] private Text kindText;
-        [SerializeField] private Text instructionText;
-        [SerializeField] private Text statusText;
-        [SerializeField] private Text feedbackText;
         [SerializeField] private Button confirmButton;
-        [SerializeField] private Text confirmLabel;
+        [SerializeField] private Image confirmIcon;
         [SerializeField] private Button clearButton;
-        [SerializeField] private Text clearLabel;
+        [SerializeField] private Image clearIcon;
         [SerializeField] private Button closeButton;
-        [Tooltip("Optional '?' button that shows or hides the instruction text.")]
+        [Tooltip("Optional hint button: pulses the entry / the pieces you can turn.")]
         [SerializeField] private Button hintButton;
+        [Tooltip("Big tick / cross shown over the board after a shot.")]
+        [SerializeField] private Image feedbackIcon;
+        [Tooltip("Row of dots at the top: the panel's set (or one dot), tinted with the wing's colour.")]
+        [SerializeField] private RectTransform headerRoot;
+        [Tooltip("Row of dots at the bottom: taps against par, and a star once you have solved it flawlessly.")]
+        [SerializeField] private RectTransform statusRoot;
 
         private StoryPanel _panel;
         private Action<StoryPanel> _onSolved;
@@ -38,10 +45,11 @@ namespace LaserTrace.Presentation
         private RouteRound _route;
         private bool _readOnly;
         private bool _busy;
-        private bool _showHints;
         private int _attempts;
         private bool _open;
         private CanvasGroup _group;
+        private string _statusSignature = "";
+        private Color _wingTint = Theme.Cyan;
 
         /// <summary>For Branch panels, the 0-based exit chosen by the shot that just solved the panel (-1 otherwise). Valid inside the solved callback.</summary>
         public int ResultChoice { get; private set; }
@@ -66,11 +74,24 @@ namespace LaserTrace.Presentation
                 if (_group == null) _group = root.AddComponent<CanvasGroup>();
                 if (_panel == null) root.SetActive(false);
             }
+            // Procedural sprites are generated at runtime, so the icons are assigned here rather than saved in the scene.
+            SetIcon(confirmButton, ProceduralSprites.IconCheck);
+            SetIcon(clearButton, ProceduralSprites.RotatorCounter);
+            SetIcon(closeButton, ProceduralSprites.IconCross);
+            SetIcon(hintButton, ProceduralSprites.IconHint);
             UiFactory.SetOnClick(confirmButton, Confirm);
             UiFactory.SetOnClick(clearButton, ClearOrReset);
             UiFactory.SetOnClick(closeButton, Close);
-            UiFactory.SetOnClick(hintButton, () => { _showHints = !_showHints; });
+            UiFactory.SetOnClick(hintButton, () => { if (_open && !_busy) StartCoroutine(PulseHint()); });
             if (board != null) board.CellClicked += OnCellClicked;
+        }
+
+        private static void SetIcon(Button button, Sprite sprite)
+        {
+            if (button == null) return;
+            Transform icon = button.transform.Find("Icon");
+            Image image = icon != null ? icon.GetComponent<Image>() : null;
+            if (image != null) image.sprite = sprite;
         }
 
         public void Open(StoryPanel panel, Action<StoryPanel> onSolved, Action onClosed)
@@ -83,29 +104,29 @@ namespace LaserTrace.Presentation
             _busy = false;
             _readOnly = false;
             _attempts = 0;
-            _showHints = panel.showHints;
+            _statusSignature = "";
             ResultChoice = -1;
             ResultEffort = 0;
             _open = true;
             StopAllCoroutines();
             root.SetActive(true);
             StartCoroutine(Fade(true));
-            feedbackText.text = "";
-            string header = string.IsNullOrEmpty(panel.wing) ? "" : panel.wing.ToUpperInvariant();
-            if (panel.set != null && !string.IsNullOrEmpty(panel.set.title) && panel.set.Total > 0)
-                header = panel.set.title.ToUpperInvariant() + "  " + panel.set.SolvedCount(GameContext.Progress) + "/" + panel.set.Total;
-            wingText.text = header;
+            HideFeedback();
+
+            StoryRoom room = StoryRooms.At(panel.Position);
+            _wingTint = room != null ? room.Tint : Theme.Cyan;
+            var outline = board != null ? board.GetComponent<Outline>() : null;
+            if (outline != null) outline.effectColor = new Color(_wingTint.r, _wingTint.g, _wingTint.b, 0.45f);
+            BuildHeader(panel);
 
             StoryPanelSpec spec = panel.puzzle != null ? panel.puzzle.ToSpec() : null;
             StoryPanelValidation validation = spec != null ? spec.Validate() : null;
-            kindText.text = spec == null ? "" : spec.Kind == StoryPanelKind.Predict ? "PREDICT" : spec.Kind == StoryPanelKind.Branch ? "BRANCH" : "ROUTE";
-
             if (spec == null || !validation.IsValid)
             {
-                // Authoring mistake: say so plainly rather than failing silently.
+                // Authoring mistake: log it for the designer, and show a cross rather than a broken board.
                 string why = spec == null ? "no puzzle assigned" : string.Join("\n", validation.Errors);
                 Debug.LogError("Story panel " + panel.panelId + " cannot be played: " + why, panel);
-                ShowBrokenPanel(why);
+                ShowBrokenPanel();
                 return;
             }
 
@@ -119,7 +140,12 @@ namespace LaserTrace.Presentation
                 _route = new RouteRound(spec.CreateRoute());
                 ShowRouteBoard();
             }
+            if (confirmIcon != null) confirmIcon.sprite = _route != null ? ProceduralSprites.IconPlay : ProceduralSprites.IconCheck;
+            if (clearIcon != null) clearIcon.sprite = ProceduralSprites.RotatorCounter;
             RefreshControls();
+
+            // The very first panel nudges the player once; everywhere else the hint button is there if they want it.
+            if (panel.showHints) StartCoroutine(DelayedHint());
         }
 
         public void Close()
@@ -184,15 +210,30 @@ namespace LaserTrace.Presentation
             board.SetTappableBadges(_route.CanRotate);
         }
 
-        private void ShowBrokenPanel(string why)
+        private void ShowBrokenPanel()
         {
             _readOnly = true;
-            _showHints = true;
             board.ClearLaser();
-            instructionText.text = "THIS PANEL IS BROKEN\n" + why;
-            statusText.text = "";
+            ShowFeedback(ProceduralSprites.IconCross, Theme.Red, false);
             confirmButton.gameObject.SetActive(false);
             clearButton.gameObject.SetActive(false);
+            if (hintButton != null) hintButton.gameObject.SetActive(false);
+            if (statusRoot != null) UiFactory.DestroyChildren(statusRoot);
+        }
+
+        /// <summary>A row of dots: one per panel in the set (solved ones lit), tinted with the wing's colour. One dot for a loose panel.</summary>
+        private void BuildHeader(StoryPanel panel)
+        {
+            if (headerRoot == null) return;
+            UiFactory.DestroyChildren(headerRoot);
+            int total = panel.set != null && panel.set.Total > 0 ? panel.set.Total : 1;
+            int solved = panel.set != null && panel.set.Total > 0 ? panel.set.SolvedCount(GameContext.Progress) : 0;
+            BuildDotRow(headerRoot, total, 18f, 34f, i =>
+            {
+                bool lit = panel.set != null && i < solved;
+                Color c = lit ? (panel.set != null ? panel.set.litColor : Theme.Green) : _wingTint;
+                return new DotStyle { Sprite = lit || panel.set == null ? ProceduralSprites.Dot : ProceduralSprites.DotHollow, Color = lit || panel.set == null ? c : new Color(c.r, c.g, c.b, 0.7f) };
+            });
         }
 
         // ------------------------------------------------------------------ input
@@ -250,7 +291,7 @@ namespace LaserTrace.Presentation
 
         private IEnumerator PredictAnswer(AnswerResult answer)
         {
-            feedbackText.text = "";
+            HideFeedback();
             yield return board.PlayLaser(answer);
             if (answer.IsCorrect)
             {
@@ -258,17 +299,17 @@ namespace LaserTrace.Presentation
                 yield break;
             }
 
-            Feedback("NOT QUITE", Theme.Red);
+            ShowFeedback(ProceduralSprites.IconCross, Theme.Red, true);
             SoundPlayer.PlayAnswer(false);
-            yield return new WaitForSeconds(1.4f);
-            feedbackText.text = "";
+            yield return new WaitForSeconds(1.2f);
+            HideFeedback();
             StartPredict();
             _busy = false;
         }
 
         private IEnumerator RouteShot(SimulationResult shot)
         {
-            feedbackText.text = "";
+            HideFeedback();
             yield return board.PlayShot(shot, _route.Puzzle.Targets);
             if (_route.IsSolved)
             {
@@ -276,17 +317,17 @@ namespace LaserTrace.Presentation
                 yield break;
             }
 
-            Feedback(shot.IsValid ? "MISSED" : "LASER LOST", shot.IsValid ? Theme.Orange : Theme.Red);
+            ShowFeedback(ProceduralSprites.IconCross, shot.IsValid ? Theme.Orange : Theme.Red, true);
             SoundPlayer.PlayAnswer(false);
-            yield return new WaitForSeconds(1.2f);
-            feedbackText.text = "";
+            yield return new WaitForSeconds(1.0f);
+            HideFeedback();
             ShowRouteBoard();
             _busy = false;
         }
 
         private IEnumerator Solved()
         {
-            Feedback("SOLVED", Theme.Green);
+            ShowFeedback(ProceduralSprites.IconCheck, Theme.Green, true);
             SoundPlayer.PlayFanfare();
             _readOnly = true;
             StoryPanel panel = _panel;
@@ -301,23 +342,140 @@ namespace LaserTrace.Presentation
             if (solved != null) solved(panel);
         }
 
-        private void Feedback(string text, Color color)
+        // ------------------------------------------------------------------ wordless feedback
+
+        private void ShowFeedback(Sprite sprite, Color color, bool animate)
         {
-            feedbackText.text = text;
-            feedbackText.color = color;
+            if (feedbackIcon == null) return;
+            feedbackIcon.sprite = sprite;
+            feedbackIcon.color = color;
+            feedbackIcon.enabled = true;
+            if (animate) StartCoroutine(PopFeedback());
+            else feedbackIcon.rectTransform.localScale = Vector3.one;
+        }
+
+        private void HideFeedback()
+        {
+            if (feedbackIcon == null) return;
+            feedbackIcon.enabled = false;
+            feedbackIcon.rectTransform.localScale = Vector3.one;
+        }
+
+        /// <summary>The tick or cross pops in with a little overshoot.</summary>
+        private IEnumerator PopFeedback()
+        {
+            RectTransform rt = feedbackIcon.rectTransform;
+            const float seconds = 0.22f;
+            for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+            {
+                float f = t / seconds;
+                float overshoot = 1f + 0.18f * Mathf.Sin(f * Mathf.PI);
+                rt.localScale = Vector3.one * Mathf.Lerp(0.5f, 1f, Mathf.SmoothStep(0f, 1f, f)) * overshoot;
+                yield return null;
+            }
+            rt.localScale = Vector3.one;
+        }
+
+        private IEnumerator DelayedHint()
+        {
+            yield return new WaitForSeconds(0.6f);
+            if (_open && !_busy) yield return PulseHint();
+        }
+
+        /// <summary>
+        /// The wordless hint: the cells you can act on swell and settle twice. Predict: the entry (where the light starts).
+        /// Route/Branch: every piece you can turn, and the exit marks you are aiming for.
+        /// </summary>
+        private IEnumerator PulseHint()
+        {
+            var cells = new List<Transform>();
+            if (_route != null)
+            {
+                foreach (Pos p in RouteSolver.TappablePieces(_route.Grid)) AddCell(cells, p);
+                foreach (Pos p in _route.Puzzle.Targets) AddCell(cells, p);
+            }
+            else if (_predictPuzzle != null)
+            {
+                AddCell(cells, _predictPuzzle.Grid.Entry);
+            }
+            if (cells.Count == 0) yield break;
+
+            const float seconds = 0.9f;
+            for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+            {
+                float swell = 1f + 0.22f * Mathf.Abs(Mathf.Sin(t / seconds * Mathf.PI * 2f));
+                foreach (Transform cell in cells) if (cell != null) cell.localScale = Vector3.one * swell;
+                yield return null;
+            }
+            foreach (Transform cell in cells) if (cell != null) cell.localScale = Vector3.one;
+        }
+
+        private void AddCell(List<Transform> cells, Pos p)
+        {
+            CellView view = board.GetCell(p);
+            if (view != null) cells.Add(view.transform);
+        }
+
+        // ------------------------------------------------------------------ dots
+
+        private struct DotStyle
+        {
+            public Sprite Sprite;
+            public Color Color;
+        }
+
+        private static void BuildDotRow(RectTransform parent, int count, float size, float spacing, Func<int, DotStyle> style)
+        {
+            float width = (count - 1) * spacing;
+            for (int i = 0; i < count; i++)
+            {
+                DotStyle s = style(i);
+                RectTransform rt = UiFactory.Place(UiFactory.Create("Dot" + i, parent), new Vector2(0.5f, 0.5f), new Vector2(-width / 2f + i * spacing, 0f), new Vector2(size, size));
+                UiFactory.AddImage(rt, s.Color, s.Sprite);
+            }
+        }
+
+        /// <summary>Taps as dots against par (extra taps are orange), plus a gold star once you have solved it flawlessly.</summary>
+        private void RefreshStatus()
+        {
+            if (statusRoot == null || _panel == null) return;
+            int par = _route != null ? _route.Puzzle.Par : 0;
+            int moves = _route != null ? _route.Moves : 0;
+            bool flawless = _panel.Best > 0 && (_route != null ? _panel.Best <= par : _panel.Best == 1);
+            string signature = (_route != null ? "r" : "p") + par + ":" + moves + ":" + (flawless ? 1 : 0) + ":" + (_panel.Best > 0 ? 1 : 0);
+            if (signature == _statusSignature) return;
+            _statusSignature = signature;
+
+            UiFactory.DestroyChildren(statusRoot);
+            int dots = _route != null ? Mathf.Max(par, moves) : 0;
+            const float spacing = 34f;
+            float width = (dots - 1) * spacing;
+            if (dots > 0)
+            {
+                for (int i = 0; i < dots; i++)
+                {
+                    bool filled = i < moves;
+                    Color c = i >= par ? Theme.Orange : Theme.Cyan;
+                    RectTransform rt = UiFactory.Place(UiFactory.Create("Tap" + i, statusRoot), new Vector2(0.5f, 0.5f), new Vector2(-width / 2f + i * spacing - (flawless ? 20f : 0f), 0f), new Vector2(18f, 18f));
+                    UiFactory.AddImage(rt, filled ? c : new Color(c.r, c.g, c.b, 0.55f), filled ? ProceduralSprites.Dot : ProceduralSprites.DotHollow);
+                }
+            }
+            if (_panel.Best > 0)
+            {
+                float starX = dots > 0 ? width / 2f + 44f - (flawless ? 20f : 0f) : 0f;
+                RectTransform star = UiFactory.Place(UiFactory.Create("Star", statusRoot), new Vector2(0.5f, 0.5f), new Vector2(starX, 0f), new Vector2(30f, 30f));
+                UiFactory.AddImage(star, flawless ? Theme.Yellow : new Color(0.35f, 0.38f, 0.46f, 1f), ProceduralSprites.Star);
+            }
         }
 
         private void RefreshControls()
         {
             if (!IsOpen || _panel == null) return;
             if (closeButton != null) closeButton.interactable = !_busy;
+            if (hintButton != null) hintButton.interactable = !_busy && !_readOnly;
             bool interactive = !_busy && !_readOnly;
 
-            if (instructionText != null) instructionText.enabled = _showHints;
-            if (kindText != null) kindText.enabled = _showHints;
-            if (hintButton != null) hintButton.gameObject.SetActive(!(_readOnly && _route == null && _predict == null));
-
-            if (_readOnly && _route == null && _predict == null) return; // a broken panel: the message is already up
+            if (_readOnly && _route == null && _predict == null) return; // a broken panel: the cross is already up
 
             if (_readOnly)
             {
@@ -327,30 +485,19 @@ namespace LaserTrace.Presentation
                 return;
             }
 
-            string best = _panel.Best > 0 ? "     BEST " + _panel.Best : "";
             confirmButton.gameObject.SetActive(true);
             clearButton.gameObject.SetActive(true);
             if (_route != null)
             {
-                int targets = _route.Puzzle.Targets.Count;
-                confirmLabel.text = "FIRE";
-                clearLabel.text = "RESET";
-                if (_route.Puzzle.AnyTarget) instructionText.text = "Turn the pieces. Send the light to any orange mark. Each one leads somewhere different.";
-                else instructionText.text = targets == 1 ? "Turn the pieces. Send the light to the orange mark." : "Turn the pieces. Send light to both orange marks.";
-                statusText.text = "TAPS " + _route.Moves + "     SHOTS " + _route.Fires + best;
                 confirmButton.interactable = interactive;
                 clearButton.interactable = interactive && _route.Moves > 0;
             }
             else
             {
-                int exits = _predictPuzzle.ExitCount;
-                confirmLabel.text = "CONFIRM";
-                clearLabel.text = "CLEAR";
-                instructionText.text = exits == 1 ? "Where does the light leave?" : "The light splits. Where do both beams leave?";
-                statusText.text = _panel.Best > 0 ? "BEST " + _panel.Best : "";
                 confirmButton.interactable = interactive && _predict.CanSubmit;
                 clearButton.interactable = interactive && _predict.Selection.Count > 0;
             }
+            RefreshStatus();
         }
     }
 }

@@ -41,6 +41,8 @@ namespace LaserTrace.EditorTools
 
             EditorGUILayout.Space(4);
             EditorGUILayout.LabelField("STORY PUZZLE AUTHORING", EditorStyles.boldLabel);
+            if (GUILayout.Button("Open in Panel Studio  (visual editor, playtest, placement)", GUILayout.Height(28)))
+                PanelStudioWindow.OpenWith(asset);
 
             // Kind and Note
             asset.kind = (StoryPanelKind)EditorGUILayout.EnumPopup("Puzzle Kind", asset.kind);

@@ -18,7 +18,9 @@ namespace LaserTrace.Presentation
         Campaign,
         Challenge,
         /// <summary>Rotate pieces to steer the laser into the target.</summary>
-        Route
+        Route,
+        /// <summary>A block of the board is covered: fire from different cells and deduce what is hiding under it.</summary>
+        Hidden
     }
 
     /// <summary>
@@ -33,6 +35,7 @@ namespace LaserTrace.Presentation
         public static GameMode Mode { get; private set; }
         public static int CampaignLevel { get; private set; }
         public static int RouteLevel { get; private set; }
+        public static int HiddenLevel { get; private set; }
         /// <summary>When true the menu opens straight on level select for <see cref="Mode"/> (set when leaving a level).</summary>
         public static bool OpenLevelSelect { get; set; }
 
@@ -46,6 +49,7 @@ namespace LaserTrace.Presentation
             Mode = GameMode.Campaign;
             CampaignLevel = 1;
             RouteLevel = 1;
+            HiddenLevel = 1;
             OpenLevelSelect = false;
         }
 
@@ -86,6 +90,12 @@ namespace LaserTrace.Presentation
         {
             Mode = GameMode.Route;
             RouteLevel = level;
+        }
+
+        public static void StartHidden(int level)
+        {
+            Mode = GameMode.Hidden;
+            HiddenLevel = level;
         }
 
         public static int NewSeed()

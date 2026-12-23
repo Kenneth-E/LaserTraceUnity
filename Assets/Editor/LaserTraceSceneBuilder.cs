@@ -218,12 +218,13 @@ namespace LaserTrace.EditorTools
             UiFactory.AddGlow(title, new Color(1f, 0.5f, 0.1f, 0.7f));
             UiFactory.Label(main, "Subtitle", "FOLLOW THE BEAM.  FIND THE EXIT.", 40, Theme.Cyan, font, Center, new Vector2(0f, 200f), new Vector2(1500f, 60f));
 
-            Text lStory, l1, l2, l3, l4, lr;
+            Text lStory, l1, l2, l3, l4, lr, lh;
             Button story = UiFactory.MakeButton(main, "StoryButton", "EXPLORE FACILITY", font, 52, Theme.ButtonGreen, Center, new Vector2(0f, 95f), new Vector2(640f, 105f), out lStory);
             UiFactory.AddGlow(lStory, new Color(0.2f, 1f, 0.6f, 0.5f));
             Button campaign = UiFactory.MakeButton(main, "CampaignButton", "CAMPAIGN", font, 36, Theme.ButtonBlue, Center, new Vector2(-165f, -15f), new Vector2(300f, 75f), out l1);
             Button route = UiFactory.MakeButton(main, "RouteButton", "ROUTE IT", font, 36, new Color(0.45f, 0.20f, 0.60f, 1f), Center, new Vector2(165f, -15f), new Vector2(300f, 75f), out lr);
-            Button challenge = UiFactory.MakeButton(main, "ChallengeButton", "CHALLENGE", font, 38, Theme.ButtonGreen, Center, new Vector2(0f, -105f), new Vector2(630f, 75f), out l2);
+            Button challenge = UiFactory.MakeButton(main, "ChallengeButton", "CHALLENGE", font, 36, Theme.ButtonGreen, Center, new Vector2(-165f, -105f), new Vector2(300f, 75f), out l2);
+            Button hidden = UiFactory.MakeButton(main, "HiddenButton", "DEDUCE IT", font, 36, new Color(0.30f, 0.25f, 0.62f, 1f), Center, new Vector2(165f, -105f), new Vector2(300f, 75f), out lh);
             Button quit = UiFactory.MakeButton(main, "QuitButton", "QUIT", font, 38, Theme.ButtonRed, Center, new Vector2(0f, -195f), new Vector2(630f, 75f), out l3);
             Text best = UiFactory.Label(main, "ChallengeBest", "", 28, Theme.Cyan, font, Center, new Vector2(0f, -275f), new Vector2(1400f, 40f));
             Button unlock = UiFactory.MakeButton(main, "UnlockAllButton", "UNLOCK ALL LEVELS: OFF", font, 26, Theme.ButtonGrey,
@@ -257,6 +258,7 @@ namespace LaserTrace.EditorTools
             Wire(menu, "campaignButton", campaign);
             Wire(menu, "challengeButton", challenge);
             Wire(menu, "routeButton", route);
+            Wire(menu, "hiddenButton", hidden);
             Wire(menu, "levelSelectTitle", selectTitle);
             Wire(menu, "quitButton", quit);
             Wire(menu, "unlockAllButton", unlock);
@@ -294,6 +296,15 @@ namespace LaserTrace.EditorTools
                     asset.note = starter.Note;
                     asset.rows = (string[])starter.Rows.Clone();
                     AssetDatabase.CreateAsset(asset, path);
+                }
+                else if (!starter.Placeholder && asset.note != null && (asset.note.StartsWith("PLACEHOLDER", StringComparison.Ordinal) || asset.note.StartsWith("Finale 'Prism' (idea PT1)", StringComparison.Ordinal)))
+                {
+                    // The starter content has since been authored for real; upgrade an untouched placeholder asset.
+                    // (Assets you have edited and re-noted are never overwritten.)
+                    asset.kind = starter.Kind;
+                    asset.note = starter.Note;
+                    asset.rows = (string[])starter.Rows.Clone();
+                    EditorUtility.SetDirty(asset);
                 }
                 result[starter.Id] = asset;
             }
@@ -385,6 +396,18 @@ namespace LaserTrace.EditorTools
             Wire(panel, "glow", glowLight);
 
             return panel;
+        }
+
+        /// <summary>A button that shows only a white icon (tinted by the button colour) and no text at all.</summary>
+        private static Button MakeIconButton(Transform parent, string name, Sprite icon, Color background, Vector2 position, Vector2 size, float iconScale, out Image iconImage)
+        {
+            Text label;
+            Button button = UiFactory.MakeButton(parent, name, "", null, 20, background, Center, position, size, out label);
+            UnityEngine.Object.DestroyImmediate(label.gameObject);
+            float side = Mathf.Min(size.x, size.y) * iconScale;
+            RectTransform rt = UiFactory.Place(UiFactory.Create("Icon", button.transform), Center, Vector2.zero, new Vector2(side, side));
+            iconImage = UiFactory.AddImage(rt, Color.white, icon);
+            return button;
         }
 
         /// <summary>A group of related panels with a row of small lights on the wall (one per member) that fill in as they are solved.</summary>
@@ -575,6 +598,40 @@ namespace LaserTrace.EditorTools
             return light;
         }
 
+        /// <summary>Adds a kiosk for every placement saved by Panel Studio. Panels are powered by the ids listed in "poweredBy".</summary>
+        private static void AddCustomPanels(Transform parent, Sprite kioskSprite, Sprite whiteSprite)
+        {
+            CustomPanelPlacements placements = CustomPanelPlacements.Load();
+            if (placements == null || placements.entries.Count == 0) return;
+
+            var byId = new Dictionary<string, StoryPanel>(StringComparer.Ordinal);
+            foreach (StoryPanel existing in parent.GetComponentsInChildren<StoryPanel>(true)) byId[existing.panelId] = existing;
+
+            foreach (CustomPanelPlacements.Entry entry in placements.entries)
+            {
+                if (entry.puzzle == null || string.IsNullOrWhiteSpace(entry.panelId)) continue;
+                string id = entry.panelId.Trim();
+                if (byId.ContainsKey(id))
+                {
+                    Debug.LogWarning("Panel Studio: panel id '" + id + "' is already used; skipping '" + entry.puzzle.name + "'. Give it a unique id.");
+                    continue;
+                }
+
+                var powered = new List<StoryPanel>();
+                if (!string.IsNullOrWhiteSpace(entry.poweredBy))
+                {
+                    foreach (string raw in entry.poweredBy.Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        StoryPanel source;
+                        if (byId.TryGetValue(raw.Trim(), out source)) powered.Add(source);
+                        else Debug.LogWarning("Panel Studio: '" + id + "' is powered by unknown panel '" + raw + "'; ignoring that dependency.");
+                    }
+                }
+                string wing = string.IsNullOrWhiteSpace(entry.wing) ? "MY PANELS" : entry.wing.ToUpperInvariant();
+                byId[id] = MakePanel(parent, id, wing, entry.position, entry.puzzle, powered.ToArray(), kioskSprite, whiteSprite);
+            }
+        }
+
         private static void BuildFacility(Font font)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -640,17 +697,36 @@ namespace LaserTrace.EditorTools
             MakeFloor(env.transform, "Floor_Tower", new Vector2(0f, 22f), new Vector2(12f, 12f), floorSprite, towerTint);
             MakeFloor(env.transform, "Floor_Vault", new Vector2(9.5f, -9.25f), new Vector2(8f, 5.5f), floorSprite, vaultTint);
 
+            // Vault II: a north chamber (via Door_VaultN) and a south chamber (via Door_VaultS), chosen with branch panel B1
+            MakeFloor(env.transform, "Floor_VaultN", new Vector2(18.5f, -9.25f), new Vector2(9f, 5.5f), floorSprite, vaultTint);
+            MakeFloor(env.transform, "Floor_VaultS", new Vector2(9.5f, -15.6f), new Vector2(8f, 7.2f), floorSprite, vaultTint);
+
+            // Tutorial Annex: a corridor and three chambers west of the Entrance, one per three-panel set
+            Color tutorialTint = new Color(0.82f, 1f, 0.82f, 1f);
+            MakeFloor(env.transform, "Floor_AnnexCorr0", new Vector2(-7.7f, -6f), new Vector2(5.6f, 4f), floorSprite, tutorialTint);
+            MakeFloor(env.transform, "Floor_AnnexA", new Vector2(-16f, -7f), new Vector2(10f, 8f), floorSprite, tutorialTint);
+            MakeFloor(env.transform, "Floor_AnnexCorr1", new Vector2(-23.5f, -6f), new Vector2(5f, 4f), floorSprite, tutorialTint);
+            MakeFloor(env.transform, "Floor_AnnexB", new Vector2(-31f, -7f), new Vector2(10f, 8f), floorSprite, tutorialTint);
+            MakeFloor(env.transform, "Floor_AnnexCorr2", new Vector2(-38.5f, -6f), new Vector2(5f, 4f), floorSprite, tutorialTint);
+            MakeFloor(env.transform, "Floor_AnnexC", new Vector2(-46f, -7f), new Vector2(10f, 8f), floorSprite, tutorialTint);
+
             // Perimeter Walls with Colliders
             // Entrance
             MakeWall(env.transform, "Wall_Ent_S", new Vector2(0f, -11.25f), new Vector2(10.5f, 0.8f), wallSpriteS);
-            MakeWall(env.transform, "Wall_Ent_W", new Vector2(-5.25f, -6f), new Vector2(0.8f, 10.5f), wallSpriteW);
+            // West wall is split to leave a gap for Door_Annex (y -7.5 .. -4.5), the way into the Tutorial Annex.
+            MakeWall(env.transform, "Wall_Ent_W_N", new Vector2(-5.25f, -2.625f), new Vector2(0.8f, 3.75f), wallSpriteW);
+            MakeWall(env.transform, "Wall_Ent_W_S", new Vector2(-5.25f, -9.375f), new Vector2(0.8f, 3.75f), wallSpriteW);
             MakeWall(env.transform, "Wall_Ent_E_N", new Vector2(5.25f, -4.25f), new Vector2(0.8f, 7f), wallSpriteE);
             MakeWall(env.transform, "Wall_Ent_E_S", new Vector2(5.25f, -11f), new Vector2(0.8f, 0.5f), wallSpriteE);
 
             // Secret vault east of the Entrance (reached through Door_Vault)
             MakeWall(env.transform, "Wall_Vault_N", new Vector2(9.975f, -6.1f), new Vector2(8.65f, 0.8f), wallSpriteN);
-            MakeWall(env.transform, "Wall_Vault_S", new Vector2(9.975f, -12.4f), new Vector2(8.65f, 0.8f), wallSpriteS);
-            MakeWall(env.transform, "Wall_Vault_E", new Vector2(13.9f, -9.25f), new Vector2(0.8f, 7.1f), wallSpriteE);
+            // South wall has a gap (x 6.7 .. 9.7) for Door_VaultS
+            MakeWall(env.transform, "Wall_Vault_S_W", new Vector2(6.175f, -12.4f), new Vector2(1.05f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_Vault_S_E", new Vector2(12f, -12.4f), new Vector2(4.6f, 0.8f), wallSpriteS);
+            // East wall has a gap (y -10.75 .. -7.75) for Door_VaultN
+            MakeWall(env.transform, "Wall_Vault_E_N", new Vector2(13.9f, -6.725f), new Vector2(0.8f, 2.05f), wallSpriteE);
+            MakeWall(env.transform, "Wall_Vault_E_S", new Vector2(13.9f, -11.775f), new Vector2(0.8f, 2.05f), wallSpriteE);
             MakeWall(env.transform, "Wall_Ent_NW", new Vector2(-3.4f, -1.25f), new Vector2(3.7f, 0.8f), wallSpriteN);
             MakeWall(env.transform, "Wall_Ent_NE", new Vector2(3.4f, -1.25f), new Vector2(3.7f, 0.8f), wallSpriteN);
 
@@ -721,6 +797,42 @@ namespace LaserTrace.EditorTools
             MakeWall(env.transform, "Wall_Tower_E", new Vector2(6.25f, 22f), new Vector2(0.8f, 12.5f), wallSpriteE);
             MakeWall(env.transform, "Wall_Tower_N", new Vector2(0f, 28.25f), new Vector2(12.5f, 0.8f), wallSpriteN);
 
+            // Vault II chambers
+            MakeWall(env.transform, "Wall_VaultN_N", new Vector2(19.05f, -6.1f), new Vector2(9.5f, 0.8f), wallSpriteN);
+            MakeWall(env.transform, "Wall_VaultN_S", new Vector2(19.05f, -12.4f), new Vector2(9.5f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_VaultN_E", new Vector2(23.4f, -9.25f), new Vector2(0.8f, 7.1f), wallSpriteE);
+            MakeWall(env.transform, "Wall_VaultS_W", new Vector2(5.25f, -16.1f), new Vector2(0.8f, 7.6f), wallSpriteW);
+            MakeWall(env.transform, "Wall_VaultS_E", new Vector2(13.9f, -16.1f), new Vector2(0.8f, 7.6f), wallSpriteE);
+            MakeWall(env.transform, "Wall_VaultS_S", new Vector2(9.575f, -19.6f), new Vector2(9.45f, 0.8f), wallSpriteS);
+
+            // Relay / Clockwork divider: until now one open space; branch panel B2 decides which wing is reachable
+            MakeWall(env.transform, "Wall_RelayClock_Mid", new Vector2(15.725f, 6f), new Vector2(10.55f, 0.6f), wallSpriteN);
+
+            // Tutorial Annex walls (corridor 0, chamber A, corridor 1, chamber B, corridor 2, chamber C)
+            MakeWall(env.transform, "Wall_AnnexCorr0_N", new Vector2(-8f, -4.2f), new Vector2(5.5f, 0.6f), wallSpriteN);
+            MakeWall(env.transform, "Wall_AnnexCorr0_S", new Vector2(-8f, -7.8f), new Vector2(5.5f, 0.6f), wallSpriteS);
+            MakeWall(env.transform, "Wall_AnnexA_N", new Vector2(-16f, -2.75f), new Vector2(10.5f, 0.8f), wallSpriteN);
+            MakeWall(env.transform, "Wall_AnnexA_S", new Vector2(-16f, -11.25f), new Vector2(10.5f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_AnnexA_EN", new Vector2(-10.75f, -3.425f), new Vector2(0.8f, 2.15f), wallSpriteE);
+            MakeWall(env.transform, "Wall_AnnexA_ES", new Vector2(-10.75f, -9.575f), new Vector2(0.8f, 4.15f), wallSpriteE);
+            MakeWall(env.transform, "Wall_AnnexA_WN", new Vector2(-21.25f, -3.425f), new Vector2(0.8f, 2.15f), wallSpriteW);
+            MakeWall(env.transform, "Wall_AnnexA_WS", new Vector2(-21.25f, -9.575f), new Vector2(0.8f, 4.15f), wallSpriteW);
+            MakeWall(env.transform, "Wall_AnnexCorr1_N", new Vector2(-23.5f, -4.2f), new Vector2(4.5f, 0.6f), wallSpriteN);
+            MakeWall(env.transform, "Wall_AnnexCorr1_S", new Vector2(-23.5f, -7.8f), new Vector2(4.5f, 0.6f), wallSpriteS);
+            MakeWall(env.transform, "Wall_AnnexB_N", new Vector2(-31f, -2.75f), new Vector2(10.5f, 0.8f), wallSpriteN);
+            MakeWall(env.transform, "Wall_AnnexB_S", new Vector2(-31f, -11.25f), new Vector2(10.5f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_AnnexB_EN", new Vector2(-25.75f, -3.425f), new Vector2(0.8f, 2.15f), wallSpriteE);
+            MakeWall(env.transform, "Wall_AnnexB_ES", new Vector2(-25.75f, -9.575f), new Vector2(0.8f, 4.15f), wallSpriteE);
+            MakeWall(env.transform, "Wall_AnnexB_WN", new Vector2(-36.25f, -3.425f), new Vector2(0.8f, 2.15f), wallSpriteW);
+            MakeWall(env.transform, "Wall_AnnexB_WS", new Vector2(-36.25f, -9.575f), new Vector2(0.8f, 4.15f), wallSpriteW);
+            MakeWall(env.transform, "Wall_AnnexCorr2_N", new Vector2(-38.5f, -4.2f), new Vector2(4.5f, 0.6f), wallSpriteN);
+            MakeWall(env.transform, "Wall_AnnexCorr2_S", new Vector2(-38.5f, -7.8f), new Vector2(4.5f, 0.6f), wallSpriteS);
+            MakeWall(env.transform, "Wall_AnnexC_N", new Vector2(-46f, -2.75f), new Vector2(10.5f, 0.8f), wallSpriteN);
+            MakeWall(env.transform, "Wall_AnnexC_S", new Vector2(-46f, -11.25f), new Vector2(10.5f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_AnnexC_EN", new Vector2(-40.75f, -3.425f), new Vector2(0.8f, 2.15f), wallSpriteE);
+            MakeWall(env.transform, "Wall_AnnexC_ES", new Vector2(-40.75f, -9.575f), new Vector2(0.8f, 4.15f), wallSpriteE);
+            MakeWall(env.transform, "Wall_AnnexC_W", new Vector2(-51.25f, -7f), new Vector2(0.8f, 9.3f), wallSpriteW);
+
             // Mood Lights
             MakePointLight(env.transform, "Light_Entrance", new Vector2(0f, -6f), 7f, 0.9f, new Color(1f, 0.82f, 0.6f), false);
             MakePointLight(env.transform, "Light_Corr1", new Vector2(0f, 0.75f), 5f, 0.75f, new Color(0.7f, 0.85f, 1f), true);
@@ -732,6 +844,11 @@ namespace LaserTrace.EditorTools
             MakePointLight(env.transform, "Light_Clockwork", new Vector2(16f, 1f), 7.5f, 0.85f, new Color(1f, 0.7f, 0.3f), false);
             MakePointLight(env.transform, "Light_Tower", new Vector2(0f, 22f), 10f, 1.3f, new Color(0.4f, 1f, 0.9f), false);
             MakePointLight(env.transform, "Light_Vault", new Vector2(9.5f, -9.25f), 6f, 0.9f, StoryRooms.VaultTint, true);
+            MakePointLight(env.transform, "Light_VaultN", new Vector2(18.5f, -9.25f), 6.5f, 0.9f, StoryRooms.VaultTint, false);
+            MakePointLight(env.transform, "Light_VaultS", new Vector2(9.5f, -15.6f), 6f, 0.9f, StoryRooms.VaultTint, true);
+            MakePointLight(env.transform, "Light_AnnexA", new Vector2(-16f, -7f), 7f, 0.85f, StoryRooms.TutorialTint, false);
+            MakePointLight(env.transform, "Light_AnnexB", new Vector2(-31f, -7f), 7f, 0.85f, StoryRooms.TutorialTint, false);
+            MakePointLight(env.transform, "Light_AnnexC", new Vector2(-46f, -7f), 7f, 0.85f, StoryRooms.TutorialTint, false);
 
             // Spawn Point
             var spawn = new GameObject("SpawnPoint");
@@ -747,21 +864,55 @@ namespace LaserTrace.EditorTools
             StoryPanel m4 = MakePanel(env.transform, "M4", "MIRROR HALL", new Vector2(-29f, 2.4f), puzzleAssets["M4"], new[] { m3 }, kioskSprite, white);
             StoryPanel m5 = MakePanel(env.transform, "M5", "MIRROR HALL", new Vector2(-46.5f, 6.0f), puzzleAssets["M5"], new[] { m4 }, kioskSprite, white);
             StoryPanel m6 = MakePanel(env.transform, "M6", "MIRROR HALL", new Vector2(-42f, 10.6f), puzzleAssets["M6"], new[] { m5 }, kioskSprite, white);
-            StoryPanel r1 = MakePanel(env.transform, "R1", "RELAY STATION", new Vector2(16f, 14.6f), puzzleAssets["R1"], new[] { e1 }, kioskSprite, white);
-            StoryPanel r2 = MakePanel(env.transform, "R2", "RELAY STATION", new Vector2(16f, 7.4f), puzzleAssets["R2"], new[] { r1 }, kioskSprite, white);
-            StoryPanel c1 = MakePanel(env.transform, "C1", "CLOCKWORK", new Vector2(16f, 4.6f), puzzleAssets["C1"], new[] { e1 }, kioskSprite, white);
-            StoryPanel c2 = MakePanel(env.transform, "C2", "CLOCKWORK", new Vector2(16f, -2.4f), puzzleAssets["C2"], new[] { c1 }, kioskSprite, white);
+            StoryPanel r1 = MakePanel(env.transform, "R1", "RELAY STATION", new Vector2(13.2f, 14.6f), puzzleAssets["R1"], new[] { e1 }, kioskSprite, white);
+            StoryPanel r2 = MakePanel(env.transform, "R2", "RELAY STATION", new Vector2(18.8f, 14.6f), puzzleAssets["R2"], new[] { r1 }, kioskSprite, white);
+            StoryPanel r3 = MakePanel(env.transform, "R3", "RELAY STATION", new Vector2(18.8f, 7.4f), puzzleAssets["R3"], new[] { r2 }, kioskSprite, white);
+            StoryPanel r4 = MakePanel(env.transform, "R4", "RELAY STATION", new Vector2(13.2f, 7.4f), puzzleAssets["R4"], new[] { r3 }, kioskSprite, white);
+            StoryPanel c1 = MakePanel(env.transform, "C1", "CLOCKWORK", new Vector2(14f, 4.6f), puzzleAssets["C1"], new[] { e1 }, kioskSprite, white);
+            StoryPanel c2 = MakePanel(env.transform, "C2", "CLOCKWORK", new Vector2(18.8f, 4.6f), puzzleAssets["C2"], new[] { c1 }, kioskSprite, white);
+            StoryPanel c3 = MakePanel(env.transform, "C3", "CLOCKWORK", new Vector2(18.8f, -2.4f), puzzleAssets["C3"], new[] { c2 }, kioskSprite, white);
+            StoryPanel c4 = MakePanel(env.transform, "C4", "CLOCKWORK", new Vector2(14f, -2.4f), puzzleAssets["C4"], new[] { c3 }, kioskSprite, white);
             StoryPanel v1 = MakePanel(env.transform, "V1", "VAULT", new Vector2(11.5f, -8f), puzzleAssets["V1"], new[] { e1 }, kioskSprite, white);
-            StoryPanel f1 = MakePanel(env.transform, "F1", "PRISM TOWER", new Vector2(0f, 26.5f), puzzleAssets["F1"], null, kioskSprite, white);
+            StoryPanel p1 = MakePanel(env.transform, "P1", "PRISM TOWER", new Vector2(-3.5f, 19f), puzzleAssets["P1"], null, kioskSprite, white);
+            StoryPanel p2 = MakePanel(env.transform, "P2", "PRISM TOWER", new Vector2(3.5f, 19f), puzzleAssets["P2"], new[] { p1 }, kioskSprite, white);
+            StoryPanel p3 = MakePanel(env.transform, "P3", "PRISM TOWER", new Vector2(3.5f, 23f), puzzleAssets["P3"], new[] { p2 }, kioskSprite, white);
+            StoryPanel p4 = MakePanel(env.transform, "P4", "PRISM TOWER", new Vector2(-3.5f, 23f), puzzleAssets["P4"], new[] { p3 }, kioskSprite, white);
+            StoryPanel f1 = MakePanel(env.transform, "F1", "PRISM TOWER", new Vector2(0f, 26.5f), puzzleAssets["F1"], new[] { p4 }, kioskSprite, white);
+
+            // Hub branch B2 (idea BN2): cog route opens the Clockwork wing, plain route opens the Relay wing
+            StoryPanel b2 = MakePanel(env.transform, "B2", "CENTRAL HUB", new Vector2(3.3f, 5f), puzzleAssets["B2"], new[] { e1 }, kioskSprite, white);
+
+            // Vault: branch B1 (idea BN1) picks the north or south Vault II chamber
+            StoryPanel b1 = MakePanel(env.transform, "B1", "VAULT", new Vector2(8.2f, -9.25f), puzzleAssets["B1"], new[] { e1 }, kioskSprite, white);
+            StoryPanel w1 = MakePanel(env.transform, "W1", "VAULT II", new Vector2(16.8f, -9.25f), puzzleAssets["W1"], new[] { b1 }, kioskSprite, white);
+            StoryPanel w2 = MakePanel(env.transform, "W2", "VAULT II", new Vector2(20.5f, -9.25f), puzzleAssets["W2"], new[] { w1 }, kioskSprite, white);
+            StoryPanel w3 = MakePanel(env.transform, "W3", "VAULT II", new Vector2(8.2f, -16.2f), puzzleAssets["W3"], new[] { b1 }, kioskSprite, white);
+            StoryPanel w4 = MakePanel(env.transform, "W4", "VAULT II", new Vector2(11.4f, -16.2f), puzzleAssets["W4"], new[] { w3 }, kioskSprite, white);
+
+            // Tutorial Annex: three sets of three mirror-only panels, chain powered from E1
+            StoryPanel t1 = MakePanel(env.transform, "T1", "TUTORIAL", new Vector2(-13f, -8.5f), puzzleAssets["T1"], new[] { e1 }, kioskSprite, white);
+            StoryPanel t2 = MakePanel(env.transform, "T2", "TUTORIAL", new Vector2(-16f, -8.5f), puzzleAssets["T2"], new[] { t1 }, kioskSprite, white);
+            StoryPanel t3 = MakePanel(env.transform, "T3", "TUTORIAL", new Vector2(-19f, -8.5f), puzzleAssets["T3"], new[] { t2 }, kioskSprite, white);
+            StoryPanel t4 = MakePanel(env.transform, "T4", "TUTORIAL", new Vector2(-28f, -8.5f), puzzleAssets["T4"], new[] { t3 }, kioskSprite, white);
+            StoryPanel t5 = MakePanel(env.transform, "T5", "TUTORIAL", new Vector2(-31f, -8.5f), puzzleAssets["T5"], new[] { t4 }, kioskSprite, white);
+            StoryPanel t6 = MakePanel(env.transform, "T6", "TUTORIAL", new Vector2(-34f, -8.5f), puzzleAssets["T6"], new[] { t5 }, kioskSprite, white);
+            StoryPanel t7 = MakePanel(env.transform, "T7", "TUTORIAL", new Vector2(-43f, -8.5f), puzzleAssets["T7"], new[] { t6 }, kioskSprite, white);
+            StoryPanel t8 = MakePanel(env.transform, "T8", "TUTORIAL", new Vector2(-46f, -8.5f), puzzleAssets["T8"], new[] { t7 }, kioskSprite, white);
+            StoryPanel t9 = MakePanel(env.transform, "T9", "TUTORIAL", new Vector2(-49f, -8.5f), puzzleAssets["T9"], new[] { t8 }, kioskSprite, white);
 
             // Sets: related panels grouped together; a row of lights on the wall shows progress
             StorySet setM1 = MakeSet(env.transform, "Set_Mirror1", "Mirror Turns", new[] { m1, m2 }, new Vector2(-13.4f, 10.45f), StoryRooms.MirrorTint, white);
             StorySet setM2 = MakeSet(env.transform, "Set_Mirror2", "Route It", new[] { m3, m4 }, new Vector2(-26.4f, 10.45f), StoryRooms.MirrorTint, white);
             StorySet setM3 = MakeSet(env.transform, "Set_Mirror3", "Inner Sanctum", new[] { m5, m6 }, new Vector2(-38.5f, 11.5f), StoryRooms.MirrorTint, white);
-            StorySet setRelay = MakeSet(env.transform, "Set_Relay", "Relay", new[] { r1, r2 }, new Vector2(19f, 15.45f), StoryRooms.RelayTint, white);
-            StorySet setClock = MakeSet(env.transform, "Set_Clockwork", "Clockwork", new[] { c1, c2 }, new Vector2(19f, -3.55f), StoryRooms.ClockworkTint, white);
+            StorySet setRelay = MakeSet(env.transform, "Set_Relay", "Relay", new[] { r1, r2, r3, r4 }, new Vector2(15.2f, 15.45f), StoryRooms.RelayTint, white);
+            StorySet setClock = MakeSet(env.transform, "Set_Clockwork", "Clockwork", new[] { c1, c2, c3, c4 }, new Vector2(15.4f, -3.55f), StoryRooms.ClockworkTint, white);
             // The finale has no power until all three wings are finished (in any order).
-            f1.poweredBySets = new[] { setM3, setRelay, setClock };
+            p1.poweredBySets = new[] { setM3, setRelay, setClock };
+            MakeSet(env.transform, "Set_Tower", "Five Floors", new[] { p1, p2, p3, p4, f1 }, new Vector2(-0.84f, 27.55f), StoryRooms.TowerTint, white);
+            MakeSet(env.transform, "Set_Bounce", "Bounce", new[] { t1, t2, t3 }, new Vector2(-16.4f, -3.55f), StoryRooms.TutorialTint, white);
+            MakeSet(env.transform, "Set_ReadTheRoom", "Read the Room", new[] { t4, t5, t6 }, new Vector2(-31.4f, -3.55f), StoryRooms.TutorialTint, white);
+            MakeSet(env.transform, "Set_Tap", "Tap", new[] { t7, t8, t9 }, new Vector2(-46.4f, -3.55f), StoryRooms.TutorialTint, white);
+            MakeSet(env.transform, "Set_VaultII", "Vault II", new[] { w1, w2, w3, w4 }, new Vector2(8.0f, -6.9f), StoryRooms.VaultTint, white);
 
             // Doors
             StoryDoor dEnt = MakeDoor(env.transform, "Door_Entrance", new Vector2(0f, -1.25f), new Vector2(3f, 0.6f), new[] { e1 }, doorSprite);
@@ -778,6 +929,23 @@ namespace LaserTrace.EditorTools
             StoryDoor dVault = MakeDoor(env.transform, "Door_Vault", new Vector2(5.25f, -9.25f), new Vector2(0.6f, 3f), null, doorSprite);
             dVault.requiresChoices = new[] { new StoryChoice { panel = h1, exit = 2 } };
 
+            // Vault II doors: B1 exit 0 opens the north chamber, exit 1 the south one
+            StoryDoor dVaultN = MakeDoor(env.transform, "Door_VaultN", new Vector2(13.9f, -9.25f), new Vector2(0.6f, 3f), null, doorSprite);
+            dVaultN.requiresChoices = new[] { new StoryChoice { panel = b1, exit = 0 } };
+            StoryDoor dVaultS = MakeDoor(env.transform, "Door_VaultS", new Vector2(8.2f, -12.4f), new Vector2(3f, 0.6f), null, doorSprite);
+            dVaultS.requiresChoices = new[] { new StoryChoice { panel = b1, exit = 1 } };
+
+            // Relay / Clockwork doors: B2 exit 0 (cog route) opens the Clockwork wing, exit 1 (plain route) the Relay wing
+            StoryDoor dClock = MakeDoor(env.transform, "Door_Clockwork", new Vector2(10.75f, 4.475f), new Vector2(0.6f, 2.45f), null, doorSprite);
+            dClock.requiresChoices = new[] { new StoryChoice { panel = b2, exit = 0 } };
+            StoryDoor dRelay = MakeDoor(env.transform, "Door_Relay", new Vector2(10.75f, 7.525f), new Vector2(0.6f, 2.45f), null, doorSprite);
+            dRelay.requiresChoices = new[] { new StoryChoice { panel = b2, exit = 1 } };
+
+            // Tutorial Annex doors: the way in opens with E1; each chamber's exit opens when its set is complete
+            MakeDoor(env.transform, "Door_Annex", new Vector2(-5.25f, -6f), new Vector2(0.6f, 3f), new[] { e1 }, doorSprite);
+            MakeDoor(env.transform, "Door_AnnexA", new Vector2(-21.25f, -6f), new Vector2(0.6f, 3f), new[] { t1, t2, t3 }, doorSprite);
+            MakeDoor(env.transform, "Door_AnnexB", new Vector2(-36.25f, -6f), new Vector2(0.6f, 3f), new[] { t4, t5, t6 }, doorSprite);
+
             // Cables
             MakeCable(env.transform, "Cable_E1_Door", e1, new[] { new Vector2(0f, -2.5f), new Vector2(0f, -1.6f) }, cableSprite);
             MakeCable(env.transform, "Cable_D1_Hub", e1, new[] { new Vector2(0f, -0.9f), new Vector2(0f, 6f) }, cableSprite);
@@ -790,8 +958,12 @@ namespace LaserTrace.EditorTools
             MakeCable(env.transform, "Cable_DM34_M5", m4, new[] { new Vector2(-34.25f, 6f), new Vector2(-46.5f, 6f) }, cableSprite);
             MakeCable(env.transform, "Cable_M5_M6", m5, new[] { new Vector2(-46.5f, 6f), new Vector2(-46.5f, 10.6f), new Vector2(-42f, 10.6f) }, cableSprite);
             MakeCable(env.transform, "Cable_M6_Tower", m6, new[] { new Vector2(-42f, 10.6f), new Vector2(-34.25f, 10.6f), new Vector2(-21.25f, 10.6f), new Vector2(0f, 10.6f), new Vector2(0f, 11.8f) }, cableSprite);
-            MakeCable(env.transform, "Cable_R1_R2", r1, new[] { new Vector2(16f, 14.6f), new Vector2(19.5f, 14.6f), new Vector2(19.5f, 7.4f), new Vector2(16f, 7.4f) }, cableSprite);
-            MakeCable(env.transform, "Cable_C1_C2", c1, new[] { new Vector2(16f, 4.6f), new Vector2(19.5f, 4.6f), new Vector2(19.5f, -2.4f), new Vector2(16f, -2.4f) }, cableSprite);
+            MakeCable(env.transform, "Cable_R1_R2", r1, new[] { new Vector2(13.2f, 14.6f), new Vector2(18.8f, 14.6f) }, cableSprite);
+            MakeCable(env.transform, "Cable_R2_R3", r2, new[] { new Vector2(18.8f, 14.6f), new Vector2(18.8f, 7.4f) }, cableSprite);
+            MakeCable(env.transform, "Cable_R3_R4", r3, new[] { new Vector2(18.8f, 7.4f), new Vector2(13.2f, 7.4f) }, cableSprite);
+            MakeCable(env.transform, "Cable_C1_C2", c1, new[] { new Vector2(14f, 4.6f), new Vector2(18.8f, 4.6f) }, cableSprite);
+            MakeCable(env.transform, "Cable_C2_C3", c2, new[] { new Vector2(18.8f, 4.6f), new Vector2(18.8f, -2.4f) }, cableSprite);
+            MakeCable(env.transform, "Cable_C3_C4", c3, new[] { new Vector2(18.8f, -2.4f), new Vector2(14f, -2.4f) }, cableSprite);
 
             // H1's three conduits: only the one for the chosen exit is live.
             StoryCable cEast = MakeCable(env.transform, "Cable_H1_East", h1, new[] { new Vector2(0f, 9f), new Vector2(4.5f, 9f), new Vector2(4.5f, 7.4f), new Vector2(8.5f, 7.4f) }, cableSprite);
@@ -800,6 +972,42 @@ namespace LaserTrace.EditorTools
             cWest.onlyWhenExit = 1;
             StoryCable cVault = MakeCable(env.transform, "Cable_H1_Vault", h1, new[] { new Vector2(1f, 9f), new Vector2(1f, -5f), new Vector2(4.6f, -5f), new Vector2(4.6f, -9.25f), new Vector2(5.25f, -9.25f) }, cableSprite);
             cVault.onlyWhenExit = 2;
+
+            // Vault II: B1's two conduits (only the chosen chamber is live) and the in-chamber chains
+            StoryCable cVaultN = MakeCable(env.transform, "Cable_B1_North", b1, new[] { new Vector2(8.2f, -9.25f), new Vector2(16.8f, -9.25f) }, cableSprite);
+            cVaultN.onlyWhenExit = 0;
+            StoryCable cVaultS = MakeCable(env.transform, "Cable_B1_South", b1, new[] { new Vector2(8.2f, -9.25f), new Vector2(8.2f, -16.2f) }, cableSprite);
+            cVaultS.onlyWhenExit = 1;
+            MakeCable(env.transform, "Cable_W1_W2", w1, new[] { new Vector2(16.8f, -9.25f), new Vector2(20.5f, -9.25f) }, cableSprite);
+            MakeCable(env.transform, "Cable_W3_W4", w3, new[] { new Vector2(8.2f, -16.2f), new Vector2(11.4f, -16.2f) }, cableSprite);
+
+            // B2's two conduits through the east corridor to the Clockwork / Relay doors
+            StoryCable cClock = MakeCable(env.transform, "Cable_B2_Clockwork", b2, new[] { new Vector2(3.3f, 5f), new Vector2(10.4f, 5f), new Vector2(10.4f, 4.45f), new Vector2(10.75f, 4.45f) }, cableSprite);
+            cClock.onlyWhenExit = 0;
+            StoryCable cRelay = MakeCable(env.transform, "Cable_B2_Relay", b2, new[] { new Vector2(3.3f, 5f), new Vector2(3.3f, 6f), new Vector2(10.4f, 6f), new Vector2(10.4f, 7.5f), new Vector2(10.75f, 7.5f) }, cableSprite);
+            cRelay.onlyWhenExit = 1;
+
+            // Prism Tower chain: P1 -> P2 -> P3 -> P4 -> F1
+            MakeCable(env.transform, "Cable_P1_P2", p1, new[] { new Vector2(-3.5f, 19f), new Vector2(3.5f, 19f) }, cableSprite);
+            MakeCable(env.transform, "Cable_P2_P3", p2, new[] { new Vector2(3.5f, 19f), new Vector2(3.5f, 23f) }, cableSprite);
+            MakeCable(env.transform, "Cable_P3_P4", p3, new[] { new Vector2(3.5f, 23f), new Vector2(-3.5f, 23f) }, cableSprite);
+            MakeCable(env.transform, "Cable_P4_F1", p4, new[] { new Vector2(-3.5f, 23f), new Vector2(-3.5f, 26.5f), new Vector2(0f, 26.5f) }, cableSprite);
+
+            // Tutorial Annex: E1 powers T1; each set's last panel opens the next door and powers the next chamber
+            MakeCable(env.transform, "Cable_E1_Annex", e1, new[] { new Vector2(0f, -2.5f), new Vector2(-3f, -2.5f), new Vector2(-3f, -6f), new Vector2(-13f, -6f), new Vector2(-13f, -8.5f) }, cableSprite);
+            MakeCable(env.transform, "Cable_T1_T2", t1, new[] { new Vector2(-13f, -8.5f), new Vector2(-16f, -8.5f) }, cableSprite);
+            MakeCable(env.transform, "Cable_T2_T3", t2, new[] { new Vector2(-16f, -8.5f), new Vector2(-19f, -8.5f) }, cableSprite);
+            MakeCable(env.transform, "Cable_T3_DoorA", t3, new[] { new Vector2(-19f, -8.5f), new Vector2(-19f, -6f), new Vector2(-21.25f, -6f) }, cableSprite);
+            MakeCable(env.transform, "Cable_DoorA_T4", t3, new[] { new Vector2(-21.25f, -6f), new Vector2(-28f, -6f), new Vector2(-28f, -8.5f) }, cableSprite);
+            MakeCable(env.transform, "Cable_T4_T5", t4, new[] { new Vector2(-28f, -8.5f), new Vector2(-31f, -8.5f) }, cableSprite);
+            MakeCable(env.transform, "Cable_T5_T6", t5, new[] { new Vector2(-31f, -8.5f), new Vector2(-34f, -8.5f) }, cableSprite);
+            MakeCable(env.transform, "Cable_T6_DoorB", t6, new[] { new Vector2(-34f, -8.5f), new Vector2(-34f, -6f), new Vector2(-36.25f, -6f) }, cableSprite);
+            MakeCable(env.transform, "Cable_DoorB_T7", t6, new[] { new Vector2(-36.25f, -6f), new Vector2(-43f, -6f), new Vector2(-43f, -8.5f) }, cableSprite);
+            MakeCable(env.transform, "Cable_T7_T8", t7, new[] { new Vector2(-43f, -8.5f), new Vector2(-46f, -8.5f) }, cableSprite);
+            MakeCable(env.transform, "Cable_T8_T9", t8, new[] { new Vector2(-46f, -8.5f), new Vector2(-49f, -8.5f) }, cableSprite);
+            // Panels you placed with Panel Studio (LaserTrace > Panel Studio)
+            AddCustomPanels(env.transform, kioskSprite, white);
+
             // Player
             StoryPlayer player = MakeStoryPlayer(spawn.transform.position, playerSprite, white);
             follow.target = player.transform;
@@ -819,8 +1027,8 @@ namespace LaserTrace.EditorTools
             RectTransform panelOverlay = UiFactory.Stretch(UiFactory.Create("PanelScreenOverlay", canvas.transform));
             UiFactory.AddImage(panelOverlay, new Color(0.03f, 0.04f, 0.07f, 0.90f), null, true);
 
-            // Minimal panel layout: just the board, centred. A one-line header on top, small controls in the corners,
-            // and two compact buttons underneath. No sidebar.
+            // Wordless panel layout: just the board, centred. A row of dots on top (the panel's set), icon buttons underneath,
+            // a row of tap dots below the board, and a big tick/cross that pops over the board after a shot.
             Image panelFrame = UiFactory.Panel(panelOverlay, "BoardFrame", new Color(0.05f, 0.07f, 0.11f, 0.92f), Center, new Vector2(0f, 10f), new Vector2(820f, 820f));
             AddOutline(panelFrame.gameObject);
             RectTransform cells = UiFactory.Place(UiFactory.Create("Cells", panelFrame.transform), Center, Vector2.zero, new Vector2(780f, 780f));
@@ -830,35 +1038,30 @@ namespace LaserTrace.EditorTools
             Wire(board, "laserRoot", laser);
 
             Transform ps = panelOverlay;
-            Text wingText = UiFactory.Label(ps, "WingText", "", 32, Theme.Yellow, font, Center, new Vector2(0f, 505f), new Vector2(900f, 44f));
-            Text kindText = UiFactory.Label(ps, "KindText", "", 22, Theme.Cyan, font, Center, new Vector2(-760f, 505f), new Vector2(300f, 36f));
-            Text instructionText = UiFactory.Label(ps, "InstructionText", "", 24, new Color(0.62f, 0.68f, 0.80f, 1f), font, Center, new Vector2(0f, 462f), new Vector2(1500f, 36f), TextAnchor.MiddleCenter, true);
-            Text statusText = UiFactory.Label(ps, "StatusText", "", 26, Theme.Grey, font, Center, new Vector2(0f, -428f), new Vector2(900f, 36f));
-            Text feedbackText = UiFactory.Label(ps, "FeedbackText", "", 84, Theme.Green, font, Center, new Vector2(0f, 10f), new Vector2(820f, 120f));
-            UiFactory.AddGlow(feedbackText, new Color(0f, 0f, 0f, 0.85f));
+            RectTransform headerRoot = UiFactory.Place(UiFactory.Create("HeaderDots", ps), Center, new Vector2(0f, 480f), new Vector2(700f, 36f));
+            RectTransform statusRoot = UiFactory.Place(UiFactory.Create("StatusDots", ps), Center, new Vector2(0f, -428f), new Vector2(700f, 40f));
+            Image feedbackIcon = UiFactory.AddImage(UiFactory.Place(UiFactory.Create("FeedbackIcon", ps), Center, new Vector2(0f, 10f), new Vector2(260f, 260f)), Theme.Green, ProceduralSprites.IconCheck);
+            feedbackIcon.enabled = false;
 
-            Text lcf, lcl, lclse, lhint;
-            Button confirmBtn = UiFactory.MakeButton(ps, "ConfirmButton", "CONFIRM", font, 34, Theme.ButtonGreen, Center, new Vector2(200f, -486f), new Vector2(360f, 68f), out lcf);
-            Button clearBtn = UiFactory.MakeButton(ps, "ClearButton", "CLEAR", font, 28, Theme.ButtonGrey, Center, new Vector2(-200f, -486f), new Vector2(360f, 68f), out lcl);
-            Button closeBtn = UiFactory.MakeButton(ps, "CloseButton", "X", font, 28, Theme.ButtonGrey, Center, new Vector2(900f, 500f), new Vector2(56f, 56f), out lclse);
-            Button hintBtn = UiFactory.MakeButton(ps, "HintButton", "?", font, 28, Theme.ButtonGrey, Center, new Vector2(832f, 500f), new Vector2(56f, 56f), out lhint);
+            Image confirmIcon, clearIcon, closeIcon, hintIcon;
+            Button confirmBtn = MakeIconButton(ps, "ConfirmButton", ProceduralSprites.IconCheck, Theme.ButtonGreen, new Vector2(120f, -486f), new Vector2(180f, 72f), 0.5f, out confirmIcon);
+            Button clearBtn = MakeIconButton(ps, "ClearButton", ProceduralSprites.RotatorCounter, Theme.ButtonGrey, new Vector2(-120f, -486f), new Vector2(180f, 72f), 0.55f, out clearIcon);
+            Button closeBtn = MakeIconButton(ps, "CloseButton", ProceduralSprites.IconCross, Theme.ButtonGrey, new Vector2(900f, 500f), new Vector2(56f, 56f), 0.55f, out closeIcon);
+            Button hintBtn = MakeIconButton(ps, "HintButton", ProceduralSprites.IconHint, Theme.ButtonGrey, new Vector2(832f, 500f), new Vector2(56f, 56f), 0.6f, out hintIcon);
             var screenHost = new GameObject("PanelScreen");
             screenHost.transform.SetParent(canvas.transform, false);
             var panelScreen = screenHost.AddComponent<PanelScreen>();
             Wire(panelScreen, "root", panelOverlay.gameObject);
             Wire(panelScreen, "board", board);
-            Wire(panelScreen, "wingText", wingText);
-            Wire(panelScreen, "kindText", kindText);
-            Wire(panelScreen, "instructionText", instructionText);
-            Wire(panelScreen, "statusText", statusText);
-            Wire(panelScreen, "feedbackText", feedbackText);
             Wire(panelScreen, "confirmButton", confirmBtn);
-            Wire(panelScreen, "confirmLabel", lcf);
+            Wire(panelScreen, "confirmIcon", confirmIcon);
             Wire(panelScreen, "clearButton", clearBtn);
-            Wire(panelScreen, "clearLabel", lcl);
+            Wire(panelScreen, "clearIcon", clearIcon);
             Wire(panelScreen, "closeButton", closeBtn);
             Wire(panelScreen, "hintButton", hintBtn);
-            panelOverlay.gameObject.SetActive(false);
+            Wire(panelScreen, "feedbackIcon", feedbackIcon);
+            Wire(panelScreen, "headerRoot", headerRoot);
+            Wire(panelScreen, "statusRoot", statusRoot);            panelOverlay.gameObject.SetActive(false);
 
             // Map (Tab): shows only rooms the player has visited
             RectTransform mapOverlay = UiFactory.Stretch(UiFactory.Create("MapOverlay", canvas.transform));

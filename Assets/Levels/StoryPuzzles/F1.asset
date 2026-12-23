@@ -12,12 +12,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8055a93bdcc97ff42be1165b2a98b848, type: 3}
   m_Name: F1
   m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
-  kind: 1
-  note: 'PLACEHOLDER. Final panel: should combine every wing''s idea.'
+  kind: 2
+  note: 'Finale, Five Floors 5/5 ''Four Compass Endings'' (idea PM5). Branch: four
+    exits in reading order (0,3) north, (3,0) west, (4,5) east, (5,1) south; each
+    is a different single tap.'
   rows:
-  - . . E . . .
-  - . . . . . .
-  - . . / . t0 .
-  - . . . . . .
-  - . t0 . . . X
-  - . . . . . .
+  - . . . X . .
+  - . . . \ R E
+  - . . . t0 t0 .
+  - X \ . . . .
+  - . / . . \ X
+  - . X . . . .

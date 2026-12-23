@@ -23,6 +23,7 @@ namespace LaserTrace.Presentation
         private Image _object;
         private Image _frame;
         private Image _badge;
+        private Text _label;
         private bool _selectable;
         private bool _target;
         private bool _selected;
@@ -111,6 +112,52 @@ namespace LaserTrace.Presentation
         }
 
         // ------------------------------------------------------------------ state
+
+        /// <summary>
+        /// Redraws the object on this cell (Deduce it: a covered cell showing the player's current guess).
+        /// The cell's frame, badge and marks are left alone.
+        /// </summary>
+        public void ShowObject(Cell cell)
+        {
+            Type = cell.Type;
+            _teleporterIndex = cell.TeleporterIndex;
+            _activated = false;
+            if (!ObjectVisuals.IsDrawn(cell.Type))
+            {
+                _object.enabled = false;
+                return;
+            }
+            _object.enabled = true;
+            _object.sprite = ObjectVisuals.SpriteFor(cell.Type, cell.TeleporterIndex, false);
+            _object.color = ObjectVisuals.TintFor(cell.Type, cell.TeleporterIndex);
+            _angle = _angleTarget = -90f * ObjectVisuals.QuarterTurns(cell.Type, cell.Orientation);
+            _object.rectTransform.localEulerAngles = new Vector3(0f, 0f, _angle);
+        }
+
+        /// <summary>A small note in the corner of the cell (Deduce it: the test log on the edge cells). Rich text is allowed; empty clears it.</summary>
+        public void SetLabel(string text)
+        {
+            if (_label == null)
+            {
+                if (string.IsNullOrEmpty(text)) return;
+                RectTransform rt = UiFactory.Create("Label", transform);
+                UiFactory.Stretch(rt, 2f);
+                _label = rt.gameObject.AddComponent<Text>();
+                _label.font = UiFactory.FallbackFont();
+                _label.fontStyle = FontStyle.Bold;
+                _label.alignment = TextAnchor.LowerCenter;
+                _label.horizontalOverflow = HorizontalWrapMode.Overflow;
+                _label.verticalOverflow = VerticalWrapMode.Overflow;
+                _label.supportRichText = true;
+                _label.raycastTarget = false;
+                _label.resizeTextForBestFit = true;
+                _label.resizeTextMinSize = 10;
+                _label.resizeTextMaxSize = Mathf.Max(14, Mathf.RoundToInt(((RectTransform)transform).sizeDelta.x * 0.3f));
+            }
+            _label.text = text ?? "";
+        }
+
+        public string Label { get { return _label != null ? _label.text : ""; } }
 
         public void SetSelected(bool selected)
         {

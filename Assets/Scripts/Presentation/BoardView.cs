@@ -73,6 +73,7 @@ namespace LaserTrace.Presentation
         {
             StopAllCoroutines();
             ClearLaser();
+            ClearCovers();
             UiFactory.DestroyChildren(cellsRoot);
 
             _puzzle = null;
@@ -157,6 +158,110 @@ namespace LaserTrace.Presentation
             float pulse = 0.45f + 0.55f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f));
             if (_hint.HasValue) _cells[_hint.Value.Row, _hint.Value.Col].SetHintPulse(pulse);
             foreach (Pos p in _targets) _cells[p.Row, p.Col].SetHintPulse(pulse);
+        }
+
+        // ------------------------------------------------------------------ hidden block (Deduce it)
+
+        private RectTransform _coverRoot;
+        private readonly Dictionary<Pos, GameObject> _covers = new Dictionary<Pos, GameObject>();
+        private readonly HashSet<Pos> _guessShown = new HashSet<Pos>();
+        private bool _coverAll;
+
+        /// <summary>True when <paramref name="p"/> is under a cover (Deduce it), so nothing about it may be given away.</summary>
+        public bool IsCovered(Pos p)
+        {
+            return _covers.ContainsKey(p);
+        }
+
+        /// <summary>
+        /// Covers these cells with a "?" block that sits above the laser, so a shot cannot be watched going through them.
+        /// Cover is lifted from a cell while it shows a guess (see <see cref="SetGuess"/>), except during a shot.
+        /// </summary>
+        public void SetCovered(IEnumerable<Pos> cells)
+        {
+            ClearCovers();
+            if (_cells == null || cells == null) return;
+
+            Transform parent = cellsRoot.parent;
+            _coverRoot = UiFactory.Create("Cover", parent);
+            RectTransform source = laserRoot != null ? laserRoot : cellsRoot;
+            _coverRoot.anchorMin = source.anchorMin;
+            _coverRoot.anchorMax = source.anchorMax;
+            _coverRoot.pivot = source.pivot;
+            _coverRoot.anchoredPosition = source.anchoredPosition;
+            _coverRoot.sizeDelta = source.sizeDelta;
+            _coverRoot.SetAsLastSibling();
+
+            foreach (Pos p in cells)
+            {
+                RectTransform root = UiFactory.Place(UiFactory.Create("Cover_" + p.Row + "_" + p.Col, _coverRoot), new Vector2(0f, 1f),
+                    Center(p), new Vector2(_cellSize - 4f, _cellSize - 4f));
+                UiFactory.AddImage(root, new Color(0.11f, 0.07f, 0.22f, 1f));
+                UiFactory.AddImage(UiFactory.Stretch(UiFactory.Create("Frame", root)), new Color(0.65f, 0.45f, 1f, 0.75f), ProceduralSprites.Frame);
+                Text mark = UiFactory.Label(root, "Mark", "?", Mathf.RoundToInt(_cellSize * 0.6f), new Color(0.85f, 0.75f, 1f, 1f),
+                    UiFactory.FallbackFont(), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(_cellSize, _cellSize));
+                UiFactory.Stretch(mark.rectTransform);
+                _covers[p] = root.gameObject;
+            }
+            RefreshCovers();
+        }
+
+        /// <summary>Shows what the player currently thinks is under a covered cell (null: no guess yet, cover stays on).</summary>
+        public void SetGuess(Pos p, Cell? guess)
+        {
+            if (_cells == null || !_covers.ContainsKey(p)) return;
+            _cells[p.Row, p.Col].ShowObject(guess ?? Cell.Empty);
+            if (guess.HasValue) _guessShown.Add(p);
+            else _guessShown.Remove(p);
+            RefreshCovers();
+        }
+
+        /// <summary>Puts every cover back (a shot is about to play) or restores the normal state.</summary>
+        public void SetCoverAll(bool all)
+        {
+            _coverAll = all;
+            RefreshCovers();
+        }
+
+        private void RefreshCovers()
+        {
+            foreach (KeyValuePair<Pos, GameObject> kv in _covers)
+                kv.Value.SetActive(_coverAll || !_guessShown.Contains(kv.Key));
+        }
+
+        private void ClearCovers()
+        {
+            _covers.Clear();
+            _guessShown.Clear();
+            _coverAll = false;
+            if (_coverRoot != null)
+            {
+                Destroy(_coverRoot.gameObject);
+                _coverRoot = null;
+            }
+        }
+
+        /// <summary>Writes a note (rich text) on each cell; cells not in <paramref name="labels"/> are cleared.</summary>
+        public void SetLabels(IDictionary<Pos, string> labels)
+        {
+            if (_cells == null) return;
+            foreach (CellView cell in _cells)
+            {
+                string text;
+                cell.SetLabel(labels != null && labels.TryGetValue(cell.Position, out text) ? text : "");
+            }
+        }
+
+        /// <summary>
+        /// Deduce it: plays one test shot with every cover on, then marks where the laser came out
+        /// (green) or flags the start cell (red) when it was lost.
+        /// </summary>
+        public IEnumerator PlayHiddenShot(Pos start, SimulationResult shot)
+        {
+            SetCoverAll(true);
+            yield return AnimateLaser(shot);
+            if (!shot.IsValid) _cells[start.Row, start.Col].SetMark(CellMark.Wrong);
+            foreach (Pos exit in shot.Exits) _cells[exit.Row, exit.Col].SetMark(CellMark.Exit);
         }
 
         // ------------------------------------------------------------------ laser animation
@@ -291,6 +396,7 @@ namespace LaserTrace.Presentation
         private void React(BeamStep step)
         {
             if (step.Event == StepEvent.Entry) return;
+            if (_covers.ContainsKey(step.Position)) return; // under a cover: no pulse, no sound, nothing to give it away
 
             CellView cell = _cells[step.Position.Row, step.Position.Col];
             if (step.CellType.IsPlaceableObject())

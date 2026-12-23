@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: C2
   m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
   kind: 0
-  note: 'PLACEHOLDER. Second Clockwork panel: a rotator ahead of a mirror, one column
-    over. Replace with a harder timing puzzle.'
+  note: Clockwork 2/4 'Action at a Distance'. A rotator turns EVERY mirror on the
+    board, far ones too. (Idea CW2)
   rows:
-  - . . . E .
-  - . . . R .
-  - . . . / .
   - . . . . .
+  - E \ . . .
+  - . R . . .
+  - . / . \ .
   - . . . . .

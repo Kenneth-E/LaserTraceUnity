@@ -41,7 +41,13 @@ namespace LaserTrace.Core
             if (rootDict.TryGetValue("routeMode", out route))
                 routeTiers = ParseRoute(route, out routeCount);
 
-            return new LevelCatalog(levels, tiers, routeTiers, routeCount);
+            var hiddenTiers = new List<HiddenTier>();
+            int hiddenCount = 0;
+            object hidden;
+            if (rootDict.TryGetValue("hiddenMode", out hidden))
+                hiddenTiers = ParseHidden(hidden, out hiddenCount);
+
+            return new LevelCatalog(levels, tiers, routeTiers, routeCount, hiddenTiers, hiddenCount);
         }
 
         // ------------------------------------------------------------------ cell tokens
@@ -260,6 +266,47 @@ namespace LaserTrace.Core
             }
             if (tiers.Count == 0) throw new LevelFormatException("routeMode.difficultyProgression is empty");
             if (expectedFirst - 1 < levelCount) throw new LevelFormatException("routeMode tiers stop at level " + (expectedFirst - 1) + " but levelCount is " + levelCount);
+            return tiers;
+        }
+
+        // ------------------------------------------------------------------ hidden block (deduce it)
+
+        private static List<HiddenTier> ParseHidden(object node, out int levelCount)
+        {
+            var dict = AsDict(node, "hiddenMode");
+            levelCount = AsInt(Require(dict, "levelCount", "hiddenMode"), "hiddenMode.levelCount");
+            if (levelCount < 1) throw new LevelFormatException("hiddenMode.levelCount must be at least 1");
+
+            var tiers = new List<HiddenTier>();
+            var list = AsList(Require(dict, "difficultyProgression", "hiddenMode"), "hiddenMode.difficultyProgression");
+            int expectedFirst = 1;
+            for (int i = 0; i < list.Count; i++)
+            {
+                string context = "hiddenMode.difficultyProgression[" + i + "]";
+                var d = AsDict(list[i], context);
+                var range = AsList(Require(d, "levelRange", context), context + ".levelRange");
+                if (range.Count != 2) throw new LevelFormatException(context + ".levelRange must be [first, last]");
+                int first = AsInt(range[0], context), last = AsInt(range[1], context);
+                if (first != expectedFirst) throw new LevelFormatException(context + ": tiers must cover the levels in order without gaps (expected to start at " + expectedFirst + ")");
+                expectedFirst = last + 1;
+                var block = AsList(Require(d, "blockSize", context), context + ".blockSize");
+                if (block.Count != 2) throw new LevelFormatException(context + ".blockSize must be [rows, cols]");
+                try
+                {
+                    var parameters = GenerationParameters.FromCodes(
+                        AsInt(Require(d, "gridSize", context), context),
+                        AsInt(Require(d, "minObjects", context), context),
+                        AsInt(Require(d, "maxObjects", context), context),
+                        AsIntList(Require(d, "objectTypes", context), context));
+                    tiers.Add(new HiddenTier(first, last, parameters, AsInt(block[0], context), AsInt(block[1], context)));
+                }
+                catch (ArgumentException e)
+                {
+                    throw new LevelFormatException(context + ": " + e.Message);
+                }
+            }
+            if (tiers.Count == 0) throw new LevelFormatException("hiddenMode.difficultyProgression is empty");
+            if (expectedFirst - 1 < levelCount) throw new LevelFormatException("hiddenMode tiers stop at level " + (expectedFirst - 1) + " but levelCount is " + levelCount);
             return tiers;
         }
 

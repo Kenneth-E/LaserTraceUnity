@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using LaserTrace.Core;
 using UnityEngine;
 using UnityEngine.Events;
@@ -9,7 +10,7 @@ using UnityEngine.UI;
 namespace LaserTrace.Presentation
 {
     /// <summary>
-    /// Runs one play session in the Game scene: a campaign level, a challenge run, or a Route it puzzle. Feeds input and the
+    /// Runs one play session in the Game scene: a campaign level, a challenge run, a Route it puzzle or a Deduce it puzzle. Feeds input and the
     /// clock to the Core session and drives the board, HUD, feedback and result panel.
     /// </summary>
     public sealed class GameController : MonoBehaviour
@@ -61,6 +62,9 @@ namespace LaserTrace.Presentation
         private ChallengeSession _challenge;
         private RouteRound _route;
         private int _routeLevel;
+        private HiddenRound _hidden;
+        private int _hiddenLevel;
+        private string _hiddenNote;
         private bool _ready;
 
         private string _timeFlash;
@@ -86,6 +90,10 @@ namespace LaserTrace.Presentation
                         _routeLevel = GameContext.RouteLevel;
                         _route = new RouteRound(RouteGenerator.ForLevel(GameContext.Catalog, _routeLevel));
                         break;
+                    case GameMode.Hidden:
+                        _hiddenLevel = GameContext.HiddenLevel;
+                        _hidden = new HiddenRound(HiddenGenerator.ForLevel(GameContext.Catalog, _hiddenLevel));
+                        break;
                     default:
                         _level = new LevelSession(GameContext.Catalog, GameContext.CampaignLevel, seed, GameContext.Progress);
                         break;
@@ -107,13 +115,14 @@ namespace LaserTrace.Presentation
             RefreshSoundLabel();
 
             quitLabel.text = _mode == GameMode.Challenge ? "END RUN" : "QUIT";
-            SetText(confirmLabel, _mode == GameMode.Route ? "FIRE" : "CONFIRM");
+            SetText(confirmLabel, _mode == GameMode.Route ? "FIRE" : _mode == GameMode.Hidden ? "SUBMIT" : "CONFIRM");
             SetText(clearLabel, _mode == GameMode.Route ? "RESET" : "CLEAR");
             SetText(streakText, "");
 
             resultPanel.SetActive(false);
             feedbackText.text = "";
             if (_mode == GameMode.Route) ShowRouteBoard();
+            else if (_mode == GameMode.Hidden) ShowHiddenBoard(false);
             else LoadRound();
             _phase = Phase.Playing;
             _ready = true;
@@ -185,11 +194,80 @@ namespace LaserTrace.Presentation
             board.SetTappableBadges(_route.CanRotate);
         }
 
+        // ------------------------------------------------------------------ hidden block rounds
+
+        /// <summary>
+        /// Draws the Deduce it board: the laser at the chosen start, covers over the hidden block (lifted where the player has
+        /// made a guess), and the test log written on the edge cells. While a shot is still playing its own result is held back.
+        /// </summary>
+        private void ShowHiddenBoard(bool holdBackLatestTest)
+        {
+            board.Show(_hidden.ViewGrid);
+            board.ClickFilter = p => _hidden.IsHidden(p) ? !_hidden.IsSolved : _hidden.CanTest(p);
+            board.SetCovered(_hidden.Puzzle.HiddenCells);
+            foreach (Pos p in _hidden.Puzzle.HiddenCells) board.SetGuess(p, _hidden.GuessAt(p));
+            board.SetLabels(BuildTestLabels(holdBackLatestTest ? _hidden.Tests.Count - 1 : _hidden.Tests.Count));
+        }
+
+        private const string StartColour = "#40E6FF";
+        private const string ExitColour = "#FFDB33";
+
+        /// <summary>Numbers each test: cyan on the cell it started from, yellow on the cell(s) the laser left through (x = lost).</summary>
+        private Dictionary<Pos, string> BuildTestLabels(int count)
+        {
+            var notes = new Dictionary<Pos, List<string>>();
+            for (int i = 0; i < count; i++)
+            {
+                HiddenTest test = _hidden.Tests[i];
+                AddNote(notes, test.Start, "<color=" + StartColour + ">" + (i + 1) + (test.IsValid ? "" : "x") + "</color>");
+                foreach (Pos exit in test.Exits) AddNote(notes, exit, "<color=" + ExitColour + ">" + (i + 1) + "</color>");
+            }
+            var labels = new Dictionary<Pos, string>();
+            foreach (KeyValuePair<Pos, List<string>> kv in notes) labels[kv.Key] = string.Join(" ", kv.Value);
+            return labels;
+        }
+
+        private static void AddNote(Dictionary<Pos, List<string>> notes, Pos at, string note)
+        {
+            List<string> list;
+            if (!notes.TryGetValue(at, out list))
+            {
+                list = new List<string>();
+                notes[at] = list;
+            }
+            list.Add(note);
+        }
+
+        private void OnHiddenCellClicked(Pos cell)
+        {
+            if (_hidden.IsHidden(cell))
+            {
+                if (!_hidden.CycleGuess(cell)) return;
+                _hiddenNote = null;
+                board.SetGuess(cell, _hidden.GuessAt(cell));
+                SoundPlayer.PlayTap();
+                return;
+            }
+
+            if (!_hidden.CanTest(cell)) return;
+            _hiddenNote = null;
+            SimulationResult shot = _hidden.Test(cell);
+            ShowHiddenBoard(true);
+            _phase = Phase.Animating;
+            StartCoroutine(HiddenShotRoutine(cell, shot));
+        }
+
         // ------------------------------------------------------------------ input
 
         private void OnCellClicked(Pos cell)
         {
             if (_phase != Phase.Playing) return;
+
+            if (_mode == GameMode.Hidden)
+            {
+                OnHiddenCellClicked(cell);
+                return;
+            }
 
             if (_mode == GameMode.Route)
             {
@@ -208,6 +286,14 @@ namespace LaserTrace.Presentation
         private void ClearOrReset()
         {
             if (_phase != Phase.Playing) return;
+            if (_mode == GameMode.Hidden)
+            {
+                if (_hidden.GuessedCount == 0) return;
+                _hidden.ClearGuesses();
+                _hiddenNote = null;
+                ShowHiddenBoard(false);
+                return;
+            }
             if (_mode == GameMode.Route)
             {
                 if (_route.Moves == 0) return;
@@ -222,6 +308,16 @@ namespace LaserTrace.Presentation
         private void Confirm()
         {
             if (_phase != Phase.Playing) return;
+
+            if (_mode == GameMode.Hidden)
+            {
+                if (!_hidden.CanSubmit) return;
+                bool right = _hidden.Submit();
+                _hiddenNote = null;
+                _phase = Phase.Animating;
+                StartCoroutine(HiddenAnswerRoutine(right));
+                return;
+            }
 
             if (_mode == GameMode.Route)
             {
@@ -342,6 +438,54 @@ namespace LaserTrace.Presentation
             _phase = Phase.Playing;
         }
 
+        // ------------------------------------------------------------------ shot flow (deduce it)
+
+        private IEnumerator HiddenShotRoutine(Pos start, SimulationResult shot)
+        {
+            feedbackText.text = "";
+            yield return board.PlayHiddenShot(start, shot);
+
+            if (!shot.IsValid)
+            {
+                feedbackText.text = "LASER LOST";
+                feedbackText.color = Theme.Red;
+                SoundPlayer.PlayAnswer(false);
+            }
+            yield return new WaitForSeconds(shot.IsValid ? 0.7f : 1.2f);
+            feedbackText.text = "";
+
+            // Rebuild so anything the shot changed goes back, the guesses show again, and the new result joins the log.
+            ShowHiddenBoard(false);
+            _phase = Phase.Playing;
+        }
+
+        private IEnumerator HiddenAnswerRoutine(bool right)
+        {
+            board.SetCoverAll(true);
+            if (right)
+            {
+                feedbackText.text = "DEDUCED!";
+                feedbackText.color = Theme.Green;
+                SoundPlayer.PlayFanfare();
+                board.Show(_hidden.RevealedGrid);
+                board.ClickFilter = p => false;
+                board.SetLabels(BuildTestLabels(_hidden.Tests.Count));
+                yield return new WaitForSeconds(1.4f);
+                ShowHiddenComplete();
+                yield break;
+            }
+
+            feedbackText.text = "NOT QUITE";
+            feedbackText.color = Theme.Orange;
+            SoundPlayer.PlayAnswer(false);
+            int starts = _hidden.Puzzle.Starts.Count;
+            _hiddenNote = "Your guess sends the laser the wrong way from " + _hidden.LastMismatches + " of " + starts + " start cells.";
+            yield return new WaitForSeconds(1.2f);
+            feedbackText.text = "";
+            ShowHiddenBoard(false);
+            _phase = Phase.Playing;
+        }
+
         // ------------------------------------------------------------------ HUD
 
         private void RefreshHud()
@@ -350,6 +494,21 @@ namespace LaserTrace.Presentation
 
             switch (_mode)
             {
+                case GameMode.Hidden:
+                {
+                    int par = _hidden.Puzzle.Par;
+                    levelText.text = "DEDUCE " + _hiddenLevel;
+                    progressText.text = "PAR " + par + (par == 1 ? " SHOT" : " SHOTS");
+                    scoreText.text = "SHOTS " + _hidden.Tests.Count;
+                    scoreText.color = _hidden.Tests.Count > par ? Theme.Orange : Theme.White;
+                    timeText.text = "GUESSES " + _hidden.Submissions;
+                    timeText.color = Theme.White;
+                    instructionText.text = _hiddenNote ?? "Tap an edge cell to fire the laser from there. Tap the ? blocks to guess what is hidden, then SUBMIT.";
+                    confirmButton.interactable = playing && _hidden.CanSubmit;
+                    clearButton.interactable = playing && _hidden.GuessedCount > 0;
+                    break;
+                }
+
                 case GameMode.Route:
                 {
                     int targets = _route.Puzzle.Targets.Count;
@@ -514,6 +673,36 @@ namespace LaserTrace.Presentation
             SetButton(primaryButton, primaryLabel, "NEXT ROUTE", Theme.ButtonGreen, hasNext, () => PlayRoute(next));
             SetButton(secondaryButton, secondaryLabel, "RETRY", Theme.ButtonBlue, true, () => PlayRoute(_routeLevel));
             SetButton(tertiaryButton, tertiaryLabel, "ROUTE SELECT", Theme.ButtonGrey, true, () => ExitToMenu(true));
+        }
+
+        private void ShowHiddenComplete()
+        {
+            _phase = Phase.Result;
+            GameProgress progress = GameContext.Progress;
+            int stars = _hidden.Stars;
+            bool firstSolve = progress.GetHiddenStars(_hiddenLevel) == 0;
+            bool improved = progress.RecordHiddenResult(_hiddenLevel, stars);
+
+            resultPanel.SetActive(true);
+            resultTitle.text = "DEDUCED!";
+            resultTitle.color = Theme.Green;
+            resultLine1.text = "SHOTS " + _hidden.Tests.Count + " (PAR " + _hidden.Puzzle.Par + ")     GUESSES " + _hidden.Submissions +
+                               (improved && !firstSolve ? "   NEW BEST!" : "");
+            resultLine2.text = "3 STARS: FIRST GUESS IN PAR     2 STARS: WITHIN " + HiddenScoring.TwoStarSubmissions + " GUESSES";
+            int next = _hiddenLevel + 1;
+            bool hasNext = progress.IsHiddenLevelUnlocked(next);
+            resultLine3.text = firstSolve && GameContext.Catalog.HasHiddenLevel(next) ? "DEDUCE " + next + " UNLOCKED" : "";
+            UiFactory.BuildStars(starsRoot, stars, 96f, 24f);
+
+            SetButton(primaryButton, primaryLabel, "NEXT LEVEL", Theme.ButtonGreen, hasNext, () => PlayHidden(next));
+            SetButton(secondaryButton, secondaryLabel, "RETRY", Theme.ButtonBlue, true, () => PlayHidden(_hiddenLevel));
+            SetButton(tertiaryButton, tertiaryLabel, "LEVEL SELECT", Theme.ButtonGrey, true, () => ExitToMenu(true));
+        }
+
+        private static void PlayHidden(int level)
+        {
+            GameContext.StartHidden(level);
+            SceneManager.LoadScene(SceneNames.Game);
         }
 
         private static void PlayLevel(int level)
