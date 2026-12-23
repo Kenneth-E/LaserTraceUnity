@@ -48,6 +48,8 @@ namespace LaserTrace.Presentation
         public static Sprite IconCross { get { return Get("iconCross", BuildIconCross); } }
         public static Sprite IconHint { get { return Get("iconHint", BuildIconHint); } }
         public static Sprite DotHollow { get { return Get("dotHollow", BuildDotHollow); } }
+        public static Sprite Shard { get { return Get("shard", BuildShard); } }
+        public static Sprite ShardOutline { get { return Get("shardOutline", BuildShardOutline); } }
 
         private static Sprite Get(string key, Func<Sprite> build)
         {
@@ -409,6 +411,30 @@ namespace LaserTrace.Presentation
         {
             var p = new Painter();
             p.Paint(Disc(0.5f, 0.5f, 0.46f));
+            return p.ToSprite();
+        }
+
+        private static Vector2[] ShardPoints()
+        {
+            return new[] { new Vector2(0.5f, 0.96f), new Vector2(0.80f, 0.52f), new Vector2(0.5f, 0.04f), new Vector2(0.20f, 0.52f) };
+        }
+
+        /// <summary>A tall faceted gem: lighter upper-left facets, darker lower-right, so a tint reads as glass.</summary>
+        private static Sprite BuildShard()
+        {
+            var p = new Painter();
+            Vector2[] pts = ShardPoints();
+            p.Paint(Polygon(pts));
+            p.Multiply(Polygon(new Vector2(0.5f, 0.96f), new Vector2(0.80f, 0.52f), new Vector2(0.5f, 0.52f)), 0.78f);
+            p.Multiply(Polygon(new Vector2(0.5f, 0.52f), new Vector2(0.80f, 0.52f), new Vector2(0.5f, 0.04f)), 0.60f);
+            p.Multiply(Polygon(new Vector2(0.20f, 0.52f), new Vector2(0.5f, 0.52f), new Vector2(0.5f, 0.04f)), 0.88f);
+            return p.ToSprite();
+        }
+
+        private static Sprite BuildShardOutline()
+        {
+            var p = new Painter();
+            p.Paint(Outline(Polygon(ShardPoints()), 0.06f));
             return p.ToSprite();
         }
 

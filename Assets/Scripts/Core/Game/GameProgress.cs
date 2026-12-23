@@ -325,6 +325,23 @@ namespace LaserTrace.Core
             return true;
         }
 
+        public int FoundShardCount { get { return Data.StoryFound.Count; } }
+
+        public bool HasFoundShard(string shardId)
+        {
+            return !string.IsNullOrEmpty(shardId) && Data.StoryFound.Contains(shardId);
+        }
+
+        /// <summary>Records a picked-up prism shard. Returns true if it was new.</summary>
+        public bool FindStoryShard(string shardId)
+        {
+            if (string.IsNullOrEmpty(shardId)) throw new ArgumentException("Shard id is required", "shardId");
+            if (!Data.StoryFound.Add(shardId)) return false;
+            Data.StoryStarted = true;
+            Save();
+            return true;
+        }
+
         public bool HasVisitedStoryRoom(string roomId)
         {
             return !string.IsNullOrEmpty(roomId) && Data.StoryVisited.Contains(roomId);
@@ -353,6 +370,7 @@ namespace LaserTrace.Core
             Data.StoryChoices.Clear();
             Data.StoryBest.Clear();
             Data.StoryVisited.Clear();
+            Data.StoryFound.Clear();
             Data.StoryHasPosition = false;
             Save();
         }

@@ -35,11 +35,14 @@ namespace LaserTrace.Presentation
 
         private readonly List<StoryPanel> _panels = new List<StoryPanel>();
         private readonly List<IStoryReactive> _reactives = new List<IStoryReactive>();
+        private readonly List<StoryShard> _shards = new List<StoryShard>();
+        private ShardHud _hud;
         private float _nextAutosave;
         private Coroutine _toast;
 
         public GameProgress Progress { get { return GameContext.Progress; } }
         public IReadOnlyList<StoryPanel> Panels { get { return _panels; } }
+        public IReadOnlyList<StoryShard> Shards { get { return _shards; } }
         public StoryPlayer Player { get { return player; } }
         public PanelScreen Screen { get { return panelScreen; } }
         public bool IsPaused { get { return pauseMenu != null && pauseMenu.activeSelf; } }
@@ -55,6 +58,8 @@ namespace LaserTrace.Presentation
                 if (reactive != null) _reactives.Add(reactive);
                 var panel = behaviour as StoryPanel;
                 if (panel != null) _panels.Add(panel);
+                var shard = behaviour as StoryShard;
+                if (shard != null) _shards.Add(shard);
             }
             CheckIds();
 
@@ -84,6 +89,7 @@ namespace LaserTrace.Presentation
             DiscoverRoom();
 
             RefreshAll(false);
+            _hud = ShardHud.Create(this);
             _nextAutosave = Time.time + 10f;
             IsReady = true;
         }
@@ -133,6 +139,7 @@ namespace LaserTrace.Presentation
 
             player.Frozen = panelScreen.IsOpen || IsPaused || (mapScreen != null && mapScreen.IsOpen);
             DiscoverRoom();
+            CollectNearbyShards();
             RefreshPrompt();
 
             if (Time.time >= _nextAutosave)
@@ -175,6 +182,53 @@ namespace LaserTrace.Presentation
                 }
             }
             return best;
+        }
+
+        // ------------------------------------------------------------------ prism shards
+
+        /// <summary>Walking into an available shard picks it up.</summary>
+        private void CollectNearbyShards()
+        {
+            if (player.Frozen) return;
+            Vector2 at = player.Position;
+            foreach (StoryShard shard in _shards)
+            {
+                if (!shard.Available || shard.Collected) continue;
+                if (Vector2.Distance(at, shard.Position) > 0.9f) continue;
+                CollectShard(shard);
+                break; // one per frame keeps each pickup readable
+            }
+        }
+
+        /// <summary>
+        /// The reward moment: saved, then celebrated with sound, a burst of sparks, a camera punch, a brief hit-stop, the gem
+        /// flying into the collection row and the hub's Spectrum Wall filling.
+        /// </summary>
+        private void CollectShard(StoryShard shard)
+        {
+            Vector3 at = shard.transform.position;
+            Color tint = shard.Tint;
+            Progress.FindStoryShard(shard.shardId);
+            shard.Refresh(this, false);   // marks it collected and hides the gem
+            ShardBurst.Spawn(at, tint);
+            SoundPlayer.PlayShardPickup(Progress.FoundShardCount);
+            if (cameraFollow != null) cameraFollow.Punch(0.2f);
+            if (!FeelSettings.ReducedEffects) StartCoroutine(HitStop(0.085f));
+            if (_hud != null) _hud.OnCollected(shard, at);
+            SavePosition();
+            RefreshAll(true);
+        }
+
+        private IEnumerator HitStop(float seconds)
+        {
+            Time.timeScale = 0.05f;
+            yield return new WaitForSecondsRealtime(seconds);
+            Time.timeScale = 1f;
+        }
+
+        private void OnDisable()
+        {
+            Time.timeScale = 1f;
         }
 
         /// <summary>Records the room the player is standing in so the map can show it.</summary>
@@ -283,6 +337,7 @@ namespace LaserTrace.Presentation
             Progress.SaveStoryPosition(defaultSpawn.x, defaultSpawn.y);
             if (cameraFollow != null) cameraFollow.SnapToTarget();
             if (mapScreen != null) mapScreen.Close();
+            if (_hud != null) _hud.Rebuild();
             if (controlsHint != null) controlsHint.gameObject.SetActive(true);
             DiscoverRoom();
             RefreshAll(false);

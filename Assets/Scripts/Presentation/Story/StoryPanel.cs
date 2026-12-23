@@ -39,6 +39,24 @@ namespace LaserTrace.Presentation
         public static readonly Color SolvedColor = new Color(0.30f, 1f, 0.50f, 1f);
 
         public bool IsSolved { get; private set; }
+
+        private int _flawlessBest = -1;
+
+        /// <summary>
+        /// True once the panel has been solved flawlessly: on the first try for a Predict panel, or within par taps for a
+        /// Route/Branch panel. Used by par prisms. (The par is worked out once, the first time it is asked for.)
+        /// </summary>
+        public bool IsFlawless(GameProgress progress)
+        {
+            int best = progress.GetStoryBest(panelId);
+            if (best <= 0 || puzzle == null) return false;
+            if (_flawlessBest < 0)
+            {
+                StoryPanelSpec spec = puzzle.ToSpec();
+                _flawlessBest = spec.Kind == StoryPanelKind.Predict ? 1 : Mathf.Max(1, spec.Validate().Par);
+            }
+            return best <= _flawlessBest;
+        }
         public bool IsPowered { get; private set; }
         /// <summary>Fewest tries (Predict) or taps (Route/Branch) the player has needed, 0 if none recorded.</summary>
         public int Best { get; private set; }
