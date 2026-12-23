@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Collections;
 using System.IO;
@@ -136,6 +137,29 @@ namespace LaserTrace.Tests.PlayMode
             Find<MapScreen>("MapScreen").Open(world);
             yield return null;
             yield return Shot("10_map");
+            Find<MapScreen>("MapScreen").Close();
+
+            // New areas: Tutorial Annex, Prism Tower, Vault II
+            foreach (var spot in new[] { new KeyValuePair<string, Vector2>("12_annex_a", new Vector2(-16f, -7f)), new KeyValuePair<string, Vector2>("13_tower", new Vector2(0f, 22f)), new KeyValuePair<string, Vector2>("14_vault_north", new Vector2(18f, -9.25f)) })
+            {
+                world.Player.Teleport(spot.Value);
+                Find<CameraFollow>("Main Camera").SnapToTarget();
+                yield return null;
+                yield return Shot(spot.Key);
+            }
+
+            // 10. A Route panel (Clockwork 3)
+            // 10. A Route panel (Clockwork 3) and the Hub's Branch panel, opened directly so they show regardless of power
+            foreach (string id in new[] { "C3", "H1", "R1" })
+            {
+                StoryPanel target = null;
+                foreach (StoryPanel p in world.Panels) if (p.panelId == id) target = p;
+                world.Screen.Open(target, x => { }, () => { });
+                yield return new WaitForSeconds(0.4f);
+                yield return Shot("11_panel_" + id);
+                world.Screen.Close();
+                yield return new WaitForSeconds(0.3f);
+            }
         }
     }
 }

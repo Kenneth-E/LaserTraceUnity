@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 namespace LaserTrace.Presentation
 {
-    /// <summary>Main menu and level select (two panels in one scene). Level select serves both the campaign and Route it.</summary>
+    /// <summary>Main menu and level select (two panels in one scene). Level select serves the campaign, Route it and Deduce it.</summary>
     public sealed class MenuController : MonoBehaviour
     {
         [Header("Main panel")]
@@ -15,6 +15,7 @@ namespace LaserTrace.Presentation
         [SerializeField] private Text storyButtonLabel;
         [SerializeField] private Button campaignButton;
         [SerializeField] private Button routeButton;
+        [SerializeField] private Button hiddenButton;
         [SerializeField] private Button challengeButton;
         [SerializeField] private Button quitButton;
         [SerializeField] private Button unlockAllButton;
@@ -37,27 +38,36 @@ namespace LaserTrace.Presentation
         [SerializeField] private Font font;
 
         private int _currentSet;
-        /// <summary>True while level select is showing Route it levels rather than the campaign.</summary>
-        private bool _routeSelect;
+        private enum SelectKind
+        {
+            Campaign,
+            Route,
+            Hidden
+        }
+
+        /// <summary>Which game mode level select is currently showing.</summary>
+        private SelectKind _kind;
 
         private void Start()
         {
             if (!GameContext.RequireInitialized()) return;
 
             UiFactory.SetOnClick(storyButton, StartStory);
-            UiFactory.SetOnClick(campaignButton, () => ShowLevelSelect(false, FirstOpenCampaignSet()));
-            UiFactory.SetOnClick(routeButton, () => ShowLevelSelect(true, FirstOpenRouteSet()));
+            UiFactory.SetOnClick(campaignButton, () => ShowLevelSelect(SelectKind.Campaign, FirstOpenCampaignSet()));
+            UiFactory.SetOnClick(routeButton, () => ShowLevelSelect(SelectKind.Route, FirstOpenRouteSet()));
+            UiFactory.SetOnClick(hiddenButton, () => ShowLevelSelect(SelectKind.Hidden, FirstOpenHiddenSet()));
             UiFactory.SetOnClick(challengeButton, StartChallenge);
             UiFactory.SetOnClick(quitButton, Quit);
             UiFactory.SetOnClick(unlockAllButton, ToggleUnlockAll);
             UiFactory.SetOnClick(soundButton, SoundPlayer.Toggle);
             SoundPlayer.Changed += RefreshSoundLabel;
             RefreshSoundLabel();
-            UiFactory.SetOnClick(previousSetButton, () => ShowLevelSelect(_routeSelect, _currentSet - 1));
-            UiFactory.SetOnClick(nextSetButton, () => ShowLevelSelect(_routeSelect, _currentSet + 1));
+            UiFactory.SetOnClick(previousSetButton, () => ShowLevelSelect(_kind, _currentSet - 1));
+            UiFactory.SetOnClick(nextSetButton, () => ShowLevelSelect(_kind, _currentSet + 1));
             UiFactory.SetOnClick(backButton, ShowMain);
 
             if (routeButton != null && GameContext.Catalog.RouteLevelCount == 0) routeButton.gameObject.SetActive(false);
+            if (hiddenButton != null && GameContext.Catalog.HiddenLevelCount == 0) hiddenButton.gameObject.SetActive(false);
 
 #if UNITY_WEBGL
             quitButton.gameObject.SetActive(false);
@@ -67,9 +77,11 @@ namespace LaserTrace.Presentation
             {
                 GameContext.OpenLevelSelect = false;
                 if (GameContext.Mode == GameMode.Route)
-                    ShowLevelSelect(true, (GameContext.RouteLevel - 1) / GameContext.Progress.Rules.LevelsPerSet);
+                    ShowLevelSelect(SelectKind.Route, (GameContext.RouteLevel - 1) / GameContext.Progress.Rules.LevelsPerSet);
+                else if (GameContext.Mode == GameMode.Hidden)
+                    ShowLevelSelect(SelectKind.Hidden, (GameContext.HiddenLevel - 1) / GameContext.Progress.Rules.LevelsPerSet);
                 else
-                    ShowLevelSelect(false, GameContext.Progress.SetOfLevel(GameContext.CampaignLevel));
+                    ShowLevelSelect(SelectKind.Campaign, GameContext.Progress.SetOfLevel(GameContext.CampaignLevel));
             }
             else
             {
@@ -163,24 +175,41 @@ namespace LaserTrace.Presentation
             return (furthest - 1) / progress.Rules.LevelsPerSet;
         }
 
-        private void ShowLevelSelect(bool route, int set)
+        /// <summary>The set containing the furthest unlocked deduce-it level.</summary>
+        private static int FirstOpenHiddenSet()
         {
             GameProgress progress = GameContext.Progress;
-            _routeSelect = route;
-            int setCount = route ? progress.RouteSetCount : progress.SetCount;
+            int furthest = 1;
+            for (int level = 1; level <= GameContext.Catalog.HiddenLevelCount; level++)
+                if (progress.IsHiddenLevelUnlocked(level)) furthest = level;
+            return (furthest - 1) / progress.Rules.LevelsPerSet;
+        }
+
+        private void ShowLevelSelect(SelectKind kind, int set)
+        {
+            GameProgress progress = GameContext.Progress;
+            _kind = kind;
+            int setCount = kind == SelectKind.Route ? progress.RouteSetCount : kind == SelectKind.Hidden ? progress.HiddenSetCount : progress.SetCount;
             _currentSet = Mathf.Clamp(set, 0, Mathf.Max(0, setCount - 1));
 
             mainPanel.SetActive(false);
             levelSelectPanel.SetActive(true);
 
-            if (levelSelectTitle != null) levelSelectTitle.text = route ? "ROUTE IT" : "SELECT LEVEL";
+            if (levelSelectTitle != null)
+                levelSelectTitle.text = kind == SelectKind.Route ? "ROUTE IT" : kind == SelectKind.Hidden ? "DEDUCE IT" : "SELECT LEVEL";
             setText.text = "SET " + (_currentSet + 1) + " OF " + setCount;
 
-            if (route)
+            if (kind == SelectKind.Route)
             {
                 int levels = progress.RouteLevelsInSet(_currentSet).Count;
                 starsText.text = "STARS " + progress.GetRouteStarsForSet(_currentSet) + "/" + levels * 3;
                 hintText.text = "ROTATE THE PIECES TO STEER THE LASER INTO THE TARGET";
+            }
+            else if (kind == SelectKind.Hidden)
+            {
+                int levels = progress.HiddenLevelsInSet(_currentSet).Count;
+                starsText.text = "STARS " + progress.GetHiddenStarsForSet(_currentSet) + "/" + levels * 3;
+                hintText.text = "FIRE FROM DIFFERENT CELLS TO WORK OUT WHAT IS HIDDEN";
             }
             else
             {
@@ -206,7 +235,9 @@ namespace LaserTrace.Presentation
         {
             UiFactory.DestroyChildren(levelContainer);
             GameProgress progress = GameContext.Progress;
-            List<int> levels = _routeSelect ? progress.RouteLevelsInSet(_currentSet) : progress.LevelsInSet(_currentSet);
+            List<int> levels = _kind == SelectKind.Route ? progress.RouteLevelsInSet(_currentSet)
+                : _kind == SelectKind.Hidden ? progress.HiddenLevelsInSet(_currentSet)
+                : progress.LevelsInSet(_currentSet);
 
             const float width = 260f, height = 340f, spacing = 40f;
             float total = levels.Count * width + (levels.Count - 1) * spacing;
@@ -214,12 +245,19 @@ namespace LaserTrace.Presentation
             for (int i = 0; i < levels.Count; i++)
             {
                 int level = levels[i];
-                bool unlocked = _routeSelect ? progress.IsRouteLevelUnlocked(level) : progress.IsLevelUnlocked(level);
-                int stars = _routeSelect ? progress.GetRouteStars(level) : progress.GetStars(level);
+                bool unlocked = _kind == SelectKind.Route ? progress.IsRouteLevelUnlocked(level)
+                    : _kind == SelectKind.Hidden ? progress.IsHiddenLevelUnlocked(level)
+                    : progress.IsLevelUnlocked(level);
+                int stars = _kind == SelectKind.Route ? progress.GetRouteStars(level)
+                    : _kind == SelectKind.Hidden ? progress.GetHiddenStars(level)
+                    : progress.GetStars(level);
                 float x = -total / 2f + width / 2f + i * (width + spacing);
 
                 Text label;
-                Color colour = !unlocked ? Theme.ButtonGrey : _routeSelect ? Theme.ButtonGreen : Theme.ButtonBlue;
+                Color colour = !unlocked ? Theme.ButtonGrey
+                    : _kind == SelectKind.Route ? Theme.ButtonGreen
+                    : _kind == SelectKind.Hidden ? new Color(0.45f, 0.20f, 0.60f, 1f)
+                    : Theme.ButtonBlue;
                 Button button = UiFactory.MakeButton(levelContainer, "Level" + level, level.ToString(), font, 120,
                     colour, new Vector2(0.5f, 0.5f), new Vector2(x, 0f), new Vector2(width, height), out label);
                 label.rectTransform.anchorMin = new Vector2(0f, 0.35f);
@@ -232,7 +270,7 @@ namespace LaserTrace.Presentation
                 if (unlocked)
                 {
                     UiFactory.BuildStars(starRow, stars, 62f, 10f);
-                    int best = _routeSelect ? 0 : progress.GetBestScore(level);
+                    int best = _kind == SelectKind.Campaign ? progress.GetBestScore(level) : 0;
                     if (best > 0)
                         UiFactory.Label(button.transform, "Best", "BEST " + best, 26, Theme.Cyan, font, new Vector2(0.5f, 0f), new Vector2(0f, 126f), new Vector2(width, 40f));
                 }
@@ -243,14 +281,15 @@ namespace LaserTrace.Presentation
 
                 button.interactable = unlocked;
                 int captured = level;
-                bool route = _routeSelect;
-                UiFactory.SetOnClick(button, () => StartLevel(route, captured));
+                SelectKind kind = _kind;
+                UiFactory.SetOnClick(button, () => StartLevel(kind, captured));
             }
         }
 
-        private static void StartLevel(bool route, int level)
+        private static void StartLevel(SelectKind kind, int level)
         {
-            if (route) GameContext.StartRoute(level);
+            if (kind == SelectKind.Route) GameContext.StartRoute(level);
+            else if (kind == SelectKind.Hidden) GameContext.StartHidden(level);
             else GameContext.StartCampaign(level);
             SceneManager.LoadScene(SceneNames.Game);
         }

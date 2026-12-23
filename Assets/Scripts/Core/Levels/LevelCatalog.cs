@@ -114,6 +114,33 @@ namespace LaserTrace.Core
         }
     }
 
+    /// <summary>Deduce-it difficulty for a range of levels (inclusive): generation parameters plus the size of the covered block.</summary>
+    public sealed class HiddenTier
+    {
+        public int FirstLevel { get; private set; }
+        public int LastLevel { get; private set; }
+        public GenerationParameters Parameters { get; private set; }
+        public int BlockRows { get; private set; }
+        public int BlockCols { get; private set; }
+
+        public HiddenTier(int firstLevel, int lastLevel, GenerationParameters parameters, int blockRows, int blockCols)
+        {
+            if (lastLevel < firstLevel) throw new ArgumentException("Tier range is backwards: " + firstLevel + ".." + lastLevel);
+            if (parameters == null) throw new ArgumentNullException("parameters");
+            if (blockRows < 1 || blockCols < 1) throw new ArgumentOutOfRangeException("blockRows", "The hidden block needs at least one cell");
+            FirstLevel = firstLevel;
+            LastLevel = lastLevel;
+            Parameters = parameters;
+            BlockRows = blockRows;
+            BlockCols = blockCols;
+        }
+
+        public bool Contains(int level)
+        {
+            return level >= FirstLevel && level <= LastLevel;
+        }
+    }
+
     public sealed class LevelFormatException : Exception
     {
         public LevelFormatException(string message) : base(message)
@@ -128,18 +155,23 @@ namespace LaserTrace.Core
         private readonly List<LevelDefinition> _levels;
         private readonly List<ChallengeTier> _tiers;
         private readonly List<RouteTier> _routeTiers;
+        private readonly List<HiddenTier> _hiddenTiers;
 
         public IReadOnlyList<LevelDefinition> Levels { get { return _levels; } }
         public IReadOnlyList<ChallengeTier> ChallengeTiers { get { return _tiers; } }
         public IReadOnlyList<RouteTier> RouteTiers { get { return _routeTiers; } }
         /// <summary>Number of route-it levels (0 when the catalog has no route mode).</summary>
         public int RouteLevelCount { get; private set; }
+        public IReadOnlyList<HiddenTier> HiddenTiers { get { return _hiddenTiers; } }
+        /// <summary>Number of deduce-it levels (0 when the catalog has no hidden-block mode).</summary>
+        public int HiddenLevelCount { get; private set; }
         public int LevelCount { get { return _levels.Count; } }
         /// <summary>Largest level number present (0 if none).</summary>
         public int HighestLevelIndex { get { return _levels.Count == 0 ? 0 : _levels[_levels.Count - 1].Index; } }
 
         public LevelCatalog(IEnumerable<LevelDefinition> levels, IEnumerable<ChallengeTier> challengeTiers,
-            IEnumerable<RouteTier> routeTiers = null, int routeLevelCount = 0)
+            IEnumerable<RouteTier> routeTiers = null, int routeLevelCount = 0,
+            IEnumerable<HiddenTier> hiddenTiers = null, int hiddenLevelCount = 0)
         {
             _levels = new List<LevelDefinition>(levels);
             _levels.Sort((a, b) => a.Index.CompareTo(b.Index));
@@ -156,6 +188,25 @@ namespace LaserTrace.Core
             _routeTiers.Sort((a, b) => a.FirstLevel.CompareTo(b.FirstLevel));
             if (routeLevelCount < 0) throw new ArgumentOutOfRangeException("routeLevelCount");
             RouteLevelCount = _routeTiers.Count == 0 ? 0 : routeLevelCount;
+
+            _hiddenTiers = new List<HiddenTier>(hiddenTiers ?? new HiddenTier[0]);
+            _hiddenTiers.Sort((a, b) => a.FirstLevel.CompareTo(b.FirstLevel));
+            if (hiddenLevelCount < 0) throw new ArgumentOutOfRangeException("hiddenLevelCount");
+            HiddenLevelCount = _hiddenTiers.Count == 0 ? 0 : hiddenLevelCount;
+        }
+
+        public bool HasHiddenLevel(int level)
+        {
+            return level >= 1 && level <= HiddenLevelCount;
+        }
+
+        /// <summary>Hidden-block tier for a deduce-it level (1-based); levels past the last tier keep the hardest one.</summary>
+        public HiddenTier GetHiddenTier(int level)
+        {
+            if (_hiddenTiers.Count == 0) throw new InvalidOperationException("Catalog has no deduce-it mode");
+            foreach (HiddenTier tier in _hiddenTiers)
+                if (tier.Contains(level)) return tier;
+            return level < _hiddenTiers[0].FirstLevel ? _hiddenTiers[0] : _hiddenTiers[_hiddenTiers.Count - 1];
         }
 
         public bool HasRouteLevel(int level)

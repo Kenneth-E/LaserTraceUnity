@@ -27,6 +27,7 @@ namespace LaserTrace.Presentation
         public static readonly Color ClockworkTint = new Color(1f, 0.70f, 0.30f, 1f);
         public static readonly Color TowerTint = new Color(0.40f, 1f, 0.90f, 1f);
         public static readonly Color VaultTint = new Color(0.72f, 0.55f, 1f, 1f);
+        public static readonly Color TutorialTint = new Color(0.55f, 0.92f, 0.55f, 1f);
 
         public static readonly StoryRoom[] All =
         {
@@ -44,7 +45,15 @@ namespace LaserTrace.Presentation
             new StoryRoom("relay", 11f, 6f, 21f, 16f, RelayTint),
             new StoryRoom("clockwork", 11f, -4f, 21f, 6f, ClockworkTint),
             new StoryRoom("tower_corridor", -2f, 12f, 2f, 17f, TowerTint),
-            new StoryRoom("tower", -6f, 16f, 6f, 28f, TowerTint)
+            new StoryRoom("tower", -6f, 16f, 6f, 28f, TowerTint),
+            new StoryRoom("vault_east", 13.5f, -12f, 23f, -6.5f, VaultTint),
+            new StoryRoom("vault_south", 5.5f, -19.2f, 13.5f, -12f, VaultTint),
+            new StoryRoom("annex_corridor_1", -11f, -8f, -5f, -4f, TutorialTint),
+            new StoryRoom("annex_a", -21f, -11f, -11f, -3f, TutorialTint),
+            new StoryRoom("annex_corridor_2", -26f, -8f, -21f, -4f, TutorialTint),
+            new StoryRoom("annex_b", -36f, -11f, -26f, -3f, TutorialTint),
+            new StoryRoom("annex_corridor_3", -41f, -8f, -36f, -4f, TutorialTint),
+            new StoryRoom("annex_c", -51f, -11f, -41f, -3f, TutorialTint)
         };
 
         /// <summary>The first room containing the point, or null when it is outside the facility.</summary>

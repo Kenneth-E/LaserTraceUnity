@@ -910,5 +910,16 @@
             {"levelRange": [21, 25], "gridSize": 7, "minObjects": 6, "maxObjects": 8,  "scramble": 3, "objectTypes": [4, 8, 12, 7, 5]},
             {"levelRange": [26, 30], "gridSize": 8, "minObjects": 7, "maxObjects": 10, "scramble": 4, "objectTypes": [4, 8, 12, 7, 5, 6, 9]}
         ]
+    },
+    "hiddenMode": {
+        "levelCount": 30,
+        "difficultyProgression": [
+            {"levelRange": [1, 5],   "gridSize": 5, "minObjects": 2, "maxObjects": 3,  "blockSize": [1, 1], "objectTypes": [4]},
+            {"levelRange": [6, 10],  "gridSize": 6, "minObjects": 3, "maxObjects": 4,  "blockSize": [1, 2], "objectTypes": [4, 5]},
+            {"levelRange": [11, 15], "gridSize": 6, "minObjects": 4, "maxObjects": 5,  "blockSize": [2, 2], "objectTypes": [4, 8]},
+            {"levelRange": [16, 20], "gridSize": 7, "minObjects": 5, "maxObjects": 7,  "blockSize": [2, 2], "objectTypes": [4, 12, 5]},
+            {"levelRange": [21, 25], "gridSize": 7, "minObjects": 6, "maxObjects": 8,  "blockSize": [2, 3], "objectTypes": [4, 8, 12, 5]},
+            {"levelRange": [26, 30], "gridSize": 8, "minObjects": 7, "maxObjects": 10, "blockSize": [3, 3], "objectTypes": [4, 8, 12, 7, 5]}
+        ]
     }
 }

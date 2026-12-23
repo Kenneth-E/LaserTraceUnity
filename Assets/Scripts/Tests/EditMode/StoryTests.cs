@@ -276,6 +276,52 @@ namespace LaserTrace.Tests
             CollectionAssert.AreEqual(new[] { new Pos(4, 0) }, check("M5").Exits);
             Assert.AreEqual(3, check("M6").Par);
 
+            // The Relay, Clockwork and Prism Tower arcs (hand-traced by the level ideator, checked here against the real engine).
+            CollectionAssert.AreEqual(new[] { new Pos(3, 4) }, check("R1").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(2, 4) }, check("R2").Exits);
+            Assert.AreEqual(2, check("R3").Par);
+            CollectionAssert.AreEqual(new[] { new Pos(3, 0) }, check("R4").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(3, 0) }, check("C1").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(0, 3) }, check("C2").Exits);
+            Assert.AreEqual(2, check("C3").Par);
+            CollectionAssert.AreEqual(new[] { new Pos(2, 0) }, check("C4").Exits);
+            StoryPanelValidation f1 = check("F1");
+            CollectionAssert.AreEqual(new[] { new Pos(0, 3), new Pos(3, 0), new Pos(4, 5), new Pos(5, 1) }, f1.Exits);
+            Assert.AreEqual(1, f1.Par);
+
+            // Prism Tower arc (ideas PM1-PM4; F1 above is PM5).
+            CollectionAssert.AreEqual(new[] { new Pos(4, 0) }, check("P1").Exits);
+            Assert.AreEqual(1, check("P2").Par);
+            CollectionAssert.AreEqual(new[] { new Pos(0, 2) }, check("P2").Exits);
+            Assert.AreEqual(1, check("P3").Par);
+            CollectionAssert.AreEqual(new[] { new Pos(1, 0) }, check("P3").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(0, 2) }, check("P4").Exits);
+
+            // Tutorial Annex (ideas BA1-BC3).
+            CollectionAssert.AreEqual(new[] { new Pos(2, 4) }, check("T1").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(0, 3) }, check("T2").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(4, 1) }, check("T3").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(2, 4) }, check("T4").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(2, 4) }, check("T5").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(0, 1) }, check("T6").Exits);
+            Assert.AreEqual(1, check("T7").Par);
+            Assert.AreEqual(1, check("T8").Par);
+            Assert.AreEqual(2, check("T9").Par);
+
+            // Vault II (ideas VB1-VB4).
+            CollectionAssert.AreEqual(new[] { new Pos(6, 3) }, check("W1").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(5, 0) }, check("W2").Exits);
+            Assert.AreEqual(1, check("W3").Par);
+            CollectionAssert.AreEqual(new[] { new Pos(0, 5) }, check("W4").Exits);
+
+            // Branch ramp (ideas BN1, BN2): exits in reading order, one tap each.
+            StoryPanelValidation b1 = check("B1");
+            CollectionAssert.AreEqual(new[] { new Pos(0, 1), new Pos(2, 4) }, b1.Exits);
+            Assert.AreEqual(1, b1.Par);
+            StoryPanelValidation b2 = check("B2");
+            CollectionAssert.AreEqual(new[] { new Pos(5, 1), new Pos(5, 4) }, b2.Exits);
+            Assert.AreEqual(1, b2.Par);
+
             // The Hub's branch panel: three exits in reading order, cheapest answer is one tap.
             StoryPanelValidation h1 = check("H1");
             CollectionAssert.AreEqual(new[] { new Pos(2, 5), new Pos(4, 0), new Pos(4, 5) }, h1.Exits);

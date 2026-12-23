@@ -42,6 +42,12 @@ namespace LaserTrace.Presentation
         public static Sprite Frame { get { return Get("frame", BuildFrame); } }
         public static Sprite Glow { get { return Get("glow", BuildGlow); } }
         public static Sprite Dot { get { return Get("disc", BuildDisc); } }
+        // Wordless UI icons (panel screen)
+        public static Sprite IconPlay { get { return Get("iconPlay", BuildIconPlay); } }
+        public static Sprite IconCheck { get { return Get("iconCheck", BuildIconCheck); } }
+        public static Sprite IconCross { get { return Get("iconCross", BuildIconCross); } }
+        public static Sprite IconHint { get { return Get("iconHint", BuildIconHint); } }
+        public static Sprite DotHollow { get { return Get("dotHollow", BuildDotHollow); } }
 
         private static Sprite Get(string key, Func<Sprite> build)
         {
@@ -403,6 +409,45 @@ namespace LaserTrace.Presentation
         {
             var p = new Painter();
             p.Paint(Disc(0.5f, 0.5f, 0.46f));
+            return p.ToSprite();
+        }
+
+        private static Sprite BuildDotHollow()
+        {
+            var p = new Painter();
+            p.Paint(Ring(0.5f, 0.5f, 0.38f, 0.12f));
+            return p.ToSprite();
+        }
+
+        private static Sprite BuildIconPlay()
+        {
+            var p = new Painter();
+            p.Paint(Polygon(new Vector2(0.30f, 0.16f), new Vector2(0.30f, 0.84f), new Vector2(0.84f, 0.5f)));
+            return p.ToSprite();
+        }
+
+        private static Sprite BuildIconCheck()
+        {
+            var p = new Painter();
+            p.Paint(Line(0.16f, 0.52f, 0.40f, 0.26f, 0.13f));
+            p.Paint(Line(0.40f, 0.26f, 0.86f, 0.76f, 0.13f));
+            return p.ToSprite();
+        }
+
+        private static Sprite BuildIconCross()
+        {
+            var p = new Painter();
+            p.Paint(Line(0.20f, 0.20f, 0.80f, 0.80f, 0.13f));
+            p.Paint(Line(0.20f, 0.80f, 0.80f, 0.20f, 0.13f));
+            return p.ToSprite();
+        }
+
+        /// <summary>A ring with a dot in the middle: "look here".</summary>
+        private static Sprite BuildIconHint()
+        {
+            var p = new Painter();
+            p.Paint(Ring(0.5f, 0.5f, 0.34f, 0.09f));
+            p.Paint(Disc(0.5f, 0.5f, 0.12f));
             return p.ToSprite();
         }
     }

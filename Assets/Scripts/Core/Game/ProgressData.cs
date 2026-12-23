@@ -28,6 +28,8 @@ namespace LaserTrace.Core
         public readonly Dictionary<int, LevelRecord> Levels = new Dictionary<int, LevelRecord>();
         /// <summary>Best stars (1-3) per solved route-it level.</summary>
         public readonly Dictionary<int, int> RouteStars = new Dictionary<int, int>();
+        /// <summary>Best stars (1-3) per solved deduce-it level.</summary>
+        public readonly Dictionary<int, int> HiddenStars = new Dictionary<int, int>();
 
         /// <summary>Story mode: true once a story has been started (so the menu can offer Continue).</summary>
         public bool StoryStarted;
@@ -71,6 +73,12 @@ namespace LaserTrace.Core
             routeKeys.Sort();
             foreach (int k in routeKeys) route[k.ToString(CultureInfo.InvariantCulture)] = RouteStars[k];
             root["route"] = route;
+
+            var hiddenStars = new Dictionary<string, object>();
+            var hiddenKeys = new List<int>(HiddenStars.Keys);
+            hiddenKeys.Sort();
+            foreach (int k in hiddenKeys) hiddenStars[k.ToString(CultureInfo.InvariantCulture)] = HiddenStars[k];
+            root["hidden"] = hiddenStars;
 
             var story = new Dictionary<string, object>();
             story["started"] = StoryStarted;
@@ -153,6 +161,18 @@ namespace LaserTrace.Core
                     if (!(kv.Value is double) || !int.TryParse(kv.Key, NumberStyles.Integer, CultureInfo.InvariantCulture, out level)) continue;
                     int stars = (int)(double)kv.Value;
                     if (stars >= 1) data.RouteStars[level] = Math.Min(3, stars);
+                }
+            }
+            object hiddenNode;
+            var hiddenDict = root.TryGetValue("hidden", out hiddenNode) ? hiddenNode as Dictionary<string, object> : null;
+            if (hiddenDict != null)
+            {
+                foreach (KeyValuePair<string, object> kv in hiddenDict)
+                {
+                    int level;
+                    if (!(kv.Value is double) || !int.TryParse(kv.Key, NumberStyles.Integer, CultureInfo.InvariantCulture, out level)) continue;
+                    int stars = (int)(double)kv.Value;
+                    if (stars >= 1) data.HiddenStars[level] = Math.Min(3, stars);
                 }
             }
             object unlock;

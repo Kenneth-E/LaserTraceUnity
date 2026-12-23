@@ -24,7 +24,7 @@ namespace LaserTrace.Presentation
         public StorySet[] poweredBySets = new StorySet[0];
         [Tooltip("The set this panel belongs to, if any. Shown in the panel screen header.")]
         public StorySet set;
-        [Tooltip("Show the instruction text when the panel opens. Off by default: players can press ? for a hint.")]
+        [Tooltip("Pulse the hint automatically once when the panel opens (the very first panel does). Off by default: players can press the hint button.")]
         public bool showHints;
         [Tooltip("How close (in tiles) the player must be to use the panel.")]
         public float interactRange = 1.8f;

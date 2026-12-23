@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: C1
   m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
   kind: 0
-  note: 'PLACEHOLDER. Clockwork teaches rotators: the mirror turns before the laser
-    reaches it.'
+  note: Clockwork 1/4 'The Mirror Changes Its Mind'. The rotator turns the mirror
+    BEFORE the beam gets there. (Idea CW1)
   rows:
   - . E . . .
   - . R . . .
-  - . / . . .
   - . . . . .
+  - . \ . . .
   - . . . . .
