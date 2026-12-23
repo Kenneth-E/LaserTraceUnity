@@ -60,10 +60,12 @@ namespace LaserTrace.Core
             }
 
             if (!foundEntry) throw new ArgumentException("Grid has no entry cell", "cells");
-            if (!IsEdge(Entry) || IsCorner(Entry))
-                throw new ArgumentException("Entry " + Entry + " must be on a non-corner edge cell", "cells");
+            if (!HasInteriorCell())
+                throw new ArgumentException("Grid must have at least one interior cell", "cells");
+            if (!CanBeEntry(Entry))
+                throw new ArgumentException("Entry " + Entry + " must be on a non-corner edge cell with a unique interior neighbor", "cells");
 
-            EntryDirection = DirectionFromEdge(Entry, Size);
+            EntryDirection = EntryDirectionFor(Entry);
 
             foreach (KeyValuePair<int, List<Pos>> kv in byIndex)
             {
@@ -97,19 +99,69 @@ namespace LaserTrace.Core
             return p.Row >= 0 && p.Row < Size && p.Col >= 0 && p.Col < Size;
         }
 
-        public bool IsEdge(Pos p)
+        public bool IsVoid(Pos p)
         {
-            return InBounds(p) && (p.Row == 0 || p.Row == Size - 1 || p.Col == 0 || p.Col == Size - 1);
+            return InBounds(p) && _cells[p.Row, p.Col].Type == CellType.Void;
         }
 
-        public bool IsCorner(Pos p)
+        public bool InBoard(Pos p)
         {
-            return InBounds(p) && (p.Row == 0 || p.Row == Size - 1) && (p.Col == 0 || p.Col == Size - 1);
+            return InBounds(p) && _cells[p.Row, p.Col].Type != CellType.Void;
         }
 
         public bool IsInterior(Pos p)
         {
-            return p.Row > 0 && p.Row < Size - 1 && p.Col > 0 && p.Col < Size - 1;
+            return p.Row > 0 && p.Row < Size - 1 && p.Col > 0 && p.Col < Size - 1 &&
+                   _cells[p.Row, p.Col].Type != CellType.Void &&
+                   _cells[p.Row - 1, p.Col].Type != CellType.Void &&
+                   _cells[p.Row + 1, p.Col].Type != CellType.Void &&
+                   _cells[p.Row, p.Col - 1].Type != CellType.Void &&
+                   _cells[p.Row, p.Col + 1].Type != CellType.Void;
+        }
+
+        public bool IsEdge(Pos p)
+        {
+            return InBoard(p) && !IsInterior(p);
+        }
+
+        public int InteriorNeighborCount(Pos p)
+        {
+            if (!InBounds(p)) return 0;
+            int count = 0;
+            if (IsInterior(new Pos(p.Row - 1, p.Col))) count++;
+            if (IsInterior(new Pos(p.Row + 1, p.Col))) count++;
+            if (IsInterior(new Pos(p.Row, p.Col - 1))) count++;
+            if (IsInterior(new Pos(p.Row, p.Col + 1))) count++;
+            return count;
+        }
+
+        public bool IsCorner(Pos p)
+        {
+            return IsEdge(p) && InteriorNeighborCount(p) == 0;
+        }
+
+        public bool CanBeEntry(Pos p)
+        {
+            return IsEdge(p) && InteriorNeighborCount(p) == 1;
+        }
+
+        /// <summary>The inward direction from a valid entry edge cell (<see cref="CanBeEntry"/>) to its unique interior neighbor.</summary>
+        public Direction EntryDirectionFor(Pos edge)
+        {
+            if (!CanBeEntry(edge))
+                throw new ArgumentException("Cell " + edge + " cannot be an entry cell", "edge");
+            if (IsInterior(new Pos(edge.Row + 1, edge.Col))) return Direction.Down;
+            if (IsInterior(new Pos(edge.Row - 1, edge.Col))) return Direction.Up;
+            if (IsInterior(new Pos(edge.Row, edge.Col + 1))) return Direction.Right;
+            return Direction.Left;
+        }
+
+        private bool HasInteriorCell()
+        {
+            for (int r = 1; r < Size - 1; r++)
+                for (int c = 1; c < Size - 1; c++)
+                    if (IsInterior(new Pos(r, c))) return true;
+            return false;
         }
 
         public bool TryGetTeleporterPartner(Pos p, out Pos partner)
@@ -201,6 +253,7 @@ namespace LaserTrace.Core
             switch (cell.Type)
             {
                 case CellType.Empty: return ".";
+                case CellType.Void: return "_";
                 case CellType.InBallPath: return ",";
                 case CellType.Entry: return "E";
                 case CellType.Exit: return "X";

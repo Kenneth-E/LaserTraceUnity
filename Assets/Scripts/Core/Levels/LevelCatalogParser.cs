@@ -69,6 +69,8 @@ namespace LaserTrace.Core
                     result[kv.Key + ":" + sub.Key] = ParseCellCode(AsList(sub.Value, "cellTypes." + kv.Key + "." + sub.Key),
                         "cellTypes." + kv.Key + "." + sub.Key);
             }
+            if (!result.ContainsKey("void")) result["void"] = new Cell(CellType.Void, Orientation.None, -1);
+            if (!result.ContainsKey("_")) result["_"] = new Cell(CellType.Void, Orientation.None, -1);
             return result;
         }
 
@@ -119,13 +121,17 @@ namespace LaserTrace.Core
             if (type == "generated")
             {
                 var p = AsDict(Require(dict, "parameters", context), context + ".parameters");
+                GridShape shape = p.ContainsKey("shape")
+                    ? ParseOptionalShape(p, context + ".parameters")
+                    : ParseOptionalShape(dict, context);
                 try
                 {
                     return SubLevelDefinition.ForGenerated(GenerationParameters.FromCodes(
                         AsInt(Require(p, "size", context + ".parameters"), context),
                         AsInt(Require(p, "minObjects", context + ".parameters"), context),
                         AsInt(Require(p, "maxObjects", context + ".parameters"), context),
-                        AsIntList(Require(p, "objectTypes", context + ".parameters"), context)));
+                        AsIntList(Require(p, "objectTypes", context + ".parameters"), context),
+                        shape));
                 }
                 catch (ArgumentException e)
                 {
@@ -213,13 +219,15 @@ namespace LaserTrace.Core
                 var d = AsDict(list[i], context);
                 var range = AsList(Require(d, "levelRange", context), context + ".levelRange");
                 if (range.Count != 2) throw new LevelFormatException(context + ".levelRange must be [first, last]");
+                GridShape shape = ParseOptionalShape(d, context);
                 try
                 {
                     var parameters = GenerationParameters.FromCodes(
                         AsInt(Require(d, "gridSize", context), context),
                         AsInt(Require(d, "minObjects", context), context),
                         AsInt(Require(d, "maxObjects", context), context),
-                        AsIntList(Require(d, "objectTypes", context), context));
+                        AsIntList(Require(d, "objectTypes", context), context),
+                        shape);
                     tiers.Add(new ChallengeTier(AsInt(range[0], context), AsInt(range[1], context), parameters));
                 }
                 catch (ArgumentException e)
@@ -250,13 +258,15 @@ namespace LaserTrace.Core
                 int first = AsInt(range[0], context), last = AsInt(range[1], context);
                 if (first != expectedFirst) throw new LevelFormatException(context + ": tiers must cover the levels in order without gaps (expected to start at " + expectedFirst + ")");
                 expectedFirst = last + 1;
+                GridShape shape = ParseOptionalShape(d, context);
                 try
                 {
                     var parameters = GenerationParameters.FromCodes(
                         AsInt(Require(d, "gridSize", context), context),
                         AsInt(Require(d, "minObjects", context), context),
                         AsInt(Require(d, "maxObjects", context), context),
-                        AsIntList(Require(d, "objectTypes", context), context));
+                        AsIntList(Require(d, "objectTypes", context), context),
+                        shape);
                     tiers.Add(new RouteTier(first, last, parameters, AsInt(Require(d, "scramble", context), context)));
                 }
                 catch (ArgumentException e)
@@ -291,13 +301,15 @@ namespace LaserTrace.Core
                 expectedFirst = last + 1;
                 var block = AsList(Require(d, "blockSize", context), context + ".blockSize");
                 if (block.Count != 2) throw new LevelFormatException(context + ".blockSize must be [rows, cols]");
+                GridShape shape = ParseOptionalShape(d, context);
                 try
                 {
                     var parameters = GenerationParameters.FromCodes(
                         AsInt(Require(d, "gridSize", context), context),
                         AsInt(Require(d, "minObjects", context), context),
                         AsInt(Require(d, "maxObjects", context), context),
-                        AsIntList(Require(d, "objectTypes", context), context));
+                        AsIntList(Require(d, "objectTypes", context), context),
+                        shape);
                     tiers.Add(new HiddenTier(first, last, parameters, AsInt(block[0], context), AsInt(block[1], context)));
                 }
                 catch (ArgumentException e)
@@ -311,6 +323,17 @@ namespace LaserTrace.Core
         }
 
         // ------------------------------------------------------------------ typed accessors
+
+        private static GridShape ParseOptionalShape(Dictionary<string, object> dict, string context)
+        {
+            object node;
+            if (!dict.TryGetValue("shape", out node) || node == null) return GridShape.Square;
+            string raw = AsString(node, context + ".shape");
+            GridShape shape;
+            if (!GridShapes.TryParse(raw, out shape))
+                throw new LevelFormatException(context + ".shape: unknown grid shape \"" + raw + "\"");
+            return shape;
+        }
 
         private static object Require(Dictionary<string, object> dict, string key, string context)
         {

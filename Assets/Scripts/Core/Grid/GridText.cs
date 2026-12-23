@@ -10,6 +10,7 @@ namespace LaserTrace.Core
     /// <code>
     ///   .            empty floor             E            entry (non-corner edge)
     ///   X            exit / target marker    #            wall
+    ///   _            void (outside board)
     ///   /  \         bumper                  a/  a\       activated bumper
     ///   -  |         tunnel                  t0 .. t9     teleporter (same digit = pair)
     ///   R            clockwise rotator       r            counter-clockwise rotator
@@ -23,7 +24,7 @@ namespace LaserTrace.Core
         /// <summary>Every token, in palette order (handy for editors).</summary>
         public static readonly string[] AllTokens =
         {
-            ".", "E", "X", "/", "\\", "a/", "a\\", "-", "|", "#", "R", "r",
+            ".", "_", "E", "X", "/", "\\", "a/", "a\\", "-", "|", "#", "R", "r",
             "Dtl", "Dtr", "Dbr", "Dbl", "Ttl", "Ttr", "Tbr", "Tbl",
             "t0", "t1", "t2", "t3", "t4", "S^", "S>", "Sv", "S<"
         };
@@ -65,6 +66,7 @@ namespace LaserTrace.Core
             switch (token)
             {
                 case ".": cell = new Cell(CellType.Empty); return true;
+                case "_": cell = new Cell(CellType.Void); return true;
                 case ",": cell = new Cell(CellType.InBallPath); return true;
                 case "E": cell = new Cell(CellType.Entry); return true;
                 case "X": cell = new Cell(CellType.Exit); return true;
@@ -104,6 +106,7 @@ namespace LaserTrace.Core
             switch (cell.Type)
             {
                 case CellType.Empty: return ".";
+                case CellType.Void: return "_";
                 case CellType.InBallPath: return ",";
                 case CellType.Entry: return "E";
                 case CellType.Exit: return "X";

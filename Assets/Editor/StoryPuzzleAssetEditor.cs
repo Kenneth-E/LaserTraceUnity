@@ -17,7 +17,7 @@ namespace LaserTrace.EditorTools
     {
         private static readonly string[] PaletteTokens =
         {
-            ".", "E", "X", "/", "\\",
+            ".", "_", "E", "X", "/", "\\",
             "Dtl", "Dtr", "Dbr", "Dbl",
             "R", "r", "-", "|",
             "t0", "t1", "t2", "#"
@@ -25,7 +25,7 @@ namespace LaserTrace.EditorTools
 
         private static readonly string[] PaletteLabels =
         {
-            "Empty (.)", "Entry (E)", "Exit (X)", "Mirror (/)", "Mirror (\\)",
+            "Empty (.)", "Void (_)", "Entry (E)", "Exit (X)", "Mirror (/)", "Mirror (\\)",
             "Dir TL", "Dir TR", "Dir BR", "Dir BL",
             "Rot CW (R)", "Rot CCW (r)", "Split -", "Split |",
             "Teleport 0", "Teleport 1", "Teleport 2", "Wall (#)"
@@ -190,12 +190,13 @@ namespace LaserTrace.EditorTools
             style.alignment = TextAnchor.MiddleCenter;
             style.fontSize = 13;
             style.fontStyle = FontStyle.Bold;
-            style.normal.textColor = token == "." ? new Color(0.5f, 0.5f, 0.5f) : Color.white;
+            style.normal.textColor = (token == "." || token == "_") ? new Color(0.5f, 0.5f, 0.5f) : Color.white;
             return style;
         }
 
         private static Color GetColorForToken(string token)
         {
+            if (token == "_") return new Color(0.08f, 0.09f, 0.11f);
             if (string.IsNullOrEmpty(token) || token == ".") return new Color(0.2f, 0.22f, 0.26f);
             if (token == "E") return new Color(1f, 0.55f, 0.15f);
             if (token == "X") return new Color(0.15f, 0.85f, 0.35f);

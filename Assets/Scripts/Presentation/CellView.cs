@@ -59,14 +59,33 @@ namespace LaserTrace.Presentation
             _owner = owner;
             Position = position;
             Type = cell.Type;
+            _teleporterIndex = cell.TeleporterIndex;
+
+            if (cell.Type == CellType.Void)
+            {
+                _selectable = false;
+                _background = UiFactory.AddImage((RectTransform)transform, Color.clear, null, false);
+                _background.enabled = false;
+
+                RectTransform voidObjectRect = UiFactory.Create("Object", transform);
+                _object = UiFactory.AddImage(voidObjectRect, Color.clear);
+                _object.enabled = false;
+
+                RectTransform voidFrameRect = UiFactory.Stretch(UiFactory.Create("Frame", transform), 0f);
+                _frame = UiFactory.AddImage(voidFrameRect, Color.clear, ProceduralSprites.Frame);
+                _frame.enabled = false;
+
+                RectTransform voidBadgeRect = UiFactory.Create("Badge", transform);
+                _badge = UiFactory.AddImage(voidBadgeRect, Color.clear, ProceduralSprites.Rotator);
+                _badge.enabled = false;
+                return;
+            }
 
             bool isEdge = grid.IsEdge(position);
             bool isCorner = grid.IsCorner(position);
             bool isEntry = position == grid.Entry;
             // Corners can be tapped, like the original (they are simply never right).
             _selectable = isEdge && !isEntry;
-
-            _teleporterIndex = cell.TeleporterIndex;
 
             // Floor: the original floor tiles when available (corners were never drawn, so they stay dark), else flat colours.
             Sprite floor = isCorner ? null : ObjectVisuals.FloorSprite(isEdge);
@@ -187,6 +206,11 @@ namespace LaserTrace.Presentation
         /// <summary>Shows the small rotate badge on pieces the player can tap.</summary>
         public void SetTappable(bool tappable)
         {
+            if (Type == CellType.Void)
+            {
+                _badge.enabled = false;
+                return;
+            }
             _badge.enabled = tappable;
         }
 
@@ -209,6 +233,12 @@ namespace LaserTrace.Presentation
 
         private void RefreshFrame()
         {
+            if (Type == CellType.Void)
+            {
+                _frame.enabled = false;
+                return;
+            }
+
             Color color;
             if (_mark == CellMark.Exit) color = Theme.Green;
             else if (_mark == CellMark.Wrong) color = Theme.Red;

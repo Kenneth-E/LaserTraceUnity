@@ -28,6 +28,11 @@ namespace LaserTrace.Presentation
         public static readonly Color TowerTint = new Color(0.40f, 1f, 0.90f, 1f);
         public static readonly Color VaultTint = new Color(0.72f, 0.55f, 1f, 1f);
         public static readonly Color TutorialTint = new Color(0.55f, 0.92f, 0.55f, 1f);
+        public static readonly Color SleeperTint = new Color(0.70f, 0.66f, 0.95f, 1f);
+        public static readonly Color OneWayTint = new Color(0.60f, 0.85f, 1f, 1f);
+        public static readonly Color EchoTint = new Color(0.95f, 0.85f, 0.55f, 1f);
+        public static readonly Color CogTint = new Color(1f, 0.62f, 0.45f, 1f);
+        public static readonly Color GardenTint = new Color(0.55f, 0.95f, 0.65f, 1f);
 
         public static readonly StoryRoom[] All =
         {
@@ -53,7 +58,17 @@ namespace LaserTrace.Presentation
             new StoryRoom("annex_corridor_2", -26f, -8f, -21f, -4f, TutorialTint),
             new StoryRoom("annex_b", -36f, -11f, -26f, -3f, TutorialTint),
             new StoryRoom("annex_corridor_3", -41f, -8f, -36f, -4f, TutorialTint),
-            new StoryRoom("annex_c", -51f, -11f, -41f, -3f, TutorialTint)
+            new StoryRoom("annex_c", -51f, -11f, -41f, -3f, TutorialTint),
+            new StoryRoom("gallery_corridor", -2f, -15f, 2f, -10.9f, SleeperTint),
+            new StoryRoom("gallery_1", -9f, -23f, 3f, -15f, SleeperTint),
+            new StoryRoom("gallery_corridor_1", -14f, -20f, -9f, -16f, OneWayTint),
+            new StoryRoom("gallery_2", -26f, -23f, -14f, -15f, OneWayTint),
+            new StoryRoom("gallery_corridor_2", -31f, -20f, -26f, -16f, EchoTint),
+            new StoryRoom("gallery_3", -43f, -23f, -31f, -15f, EchoTint),
+            new StoryRoom("gallery_corridor_3", -48f, -20f, -43f, -16f, CogTint),
+            new StoryRoom("gallery_4", -60f, -23f, -48f, -15f, CogTint),
+            new StoryRoom("gallery_corridor_4", -65f, -20f, -60f, -16f, GardenTint),
+            new StoryRoom("gallery_5", -77f, -23f, -65f, -15f, GardenTint)
         };
 
         /// <summary>The first room containing the point, or null when it is outside the facility.</summary>

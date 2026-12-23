@@ -7,6 +7,7 @@ namespace LaserTrace.Core
     public readonly struct Cell
     {
         public static readonly Cell Empty = new Cell(CellType.Empty, Orientation.None, -1);
+        public static readonly Cell Void = new Cell(CellType.Void, Orientation.None, -1);
 
         public readonly CellType Type;
         /// <summary>Orientation the player sees before the laser fires.</summary>

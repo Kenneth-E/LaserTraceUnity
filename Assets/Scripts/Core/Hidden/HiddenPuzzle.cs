@@ -74,7 +74,7 @@ namespace LaserTrace.Core
                 for (int c = 0; c < truth.Size; c++)
                 {
                     var p = new Pos(r, c);
-                    if (truth.IsEdge(p) && !truth.IsCorner(p)) starts.Add(p);
+                    if (truth.CanBeEntry(p)) starts.Add(p);
                 }
             Starts = starts;
 
@@ -98,7 +98,7 @@ namespace LaserTrace.Core
 
         public bool IsStart(Pos p)
         {
-            return Truth.InBounds(p) && Truth.IsEdge(p) && !Truth.IsCorner(p);
+            return Truth.InBounds(p) && Truth.CanBeEntry(p);
         }
 
         /// <summary>Index of a cell in <see cref="Palette"/>, or -1 if it cannot be guessed.</summary>
@@ -114,7 +114,7 @@ namespace LaserTrace.Core
         public static PuzzleGrid WithStart(PuzzleGrid grid, Pos start)
         {
             if (grid == null) throw new ArgumentNullException("grid");
-            if (!grid.IsEdge(start) || grid.IsCorner(start)) throw new ArgumentException("Start " + start + " must be a non-corner edge cell", "start");
+            if (!grid.CanBeEntry(start)) throw new ArgumentException("Start " + start + " must be a valid entry edge cell", "start");
             if (start == grid.Entry) return grid;
             Cell[,] cells = grid.ToArray();
             cells[grid.Entry.Row, grid.Entry.Col] = Cell.Empty;
@@ -416,29 +416,105 @@ namespace LaserTrace.Core
                 var anchors = new List<Pos>();
                 for (int r = 1; r < grid.Size - 1; r++)
                     for (int c = 1; c < grid.Size - 1; c++)
-                        if (grid[r, c].Type != CellType.Empty && IndexIn(palette, grid[r, c]) >= 0) anchors.Add(new Pos(r, c));
+                    {
+                        var p = new Pos(r, c);
+                        if (grid.IsInterior(p) && grid[r, c].Type != CellType.Empty && IndexIn(palette, grid[r, c]) >= 0) anchors.Add(p);
+                    }
                 if (anchors.Count == 0) continue;
 
-                Pos anchor = anchors[rng.Next(anchors.Count)];
-                int top = rng.Next(Math.Max(1, anchor.Row - blockRows + 1), Math.Min(anchor.Row, grid.Size - 1 - blockRows) + 1);
-                int left = rng.Next(Math.Max(1, anchor.Col - blockCols + 1), Math.Min(anchor.Col, grid.Size - 1 - blockCols) + 1);
+                List<Pos> hidden;
+                if (parameters.Shape == GridShape.Square)
+                {
+                    Pos anchor = anchors[rng.Next(anchors.Count)];
+                    int top = rng.Next(Math.Max(1, anchor.Row - blockRows + 1), Math.Min(anchor.Row, grid.Size - 1 - blockRows) + 1);
+                    int left = rng.Next(Math.Max(1, anchor.Col - blockCols + 1), Math.Min(anchor.Col, grid.Size - 1 - blockCols) + 1);
+                    hidden = TryBuildHiddenBlock(grid, top, left, blockRows, blockCols, palette, false);
+                }
+                else
+                {
+                    hidden = PickNonConvexHiddenBlock(grid, blockRows, blockCols, palette, rng);
+                }
+                if (hidden == null) continue;
 
-                var hidden = new List<Pos>();
-                bool hideable = true;
-                for (int r = top; r < top + blockRows && hideable; r++)
-                    for (int c = left; c < left + blockCols; c++)
-                    {
-                        Cell cell = grid[r, c];
-                        if (cell.Type != CellType.Empty && cell.Type != CellType.InBallPath && IndexIn(palette, cell) < 0) hideable = false;
-                        hidden.Add(new Pos(r, c));
-                    }
-                if (!hideable) continue;
-
+                int effWanted = hidden.Count >= 9 ? 3 : hidden.Count >= 4 ? 2 : Math.Min(wanted, 1);
                 var puzzle = new HiddenPuzzle(grid, hidden, palette);
-                if (puzzle.HiddenObjectCount < wanted || puzzle.ObjectsThatMatter < wanted) continue;
+                if (puzzle.HiddenObjectCount < effWanted || puzzle.ObjectsThatMatter < effWanted) continue;
                 return puzzle;
             }
             throw new PuzzleGenerationException("Could not build a hidden-block puzzle for [" + parameters + "] " + blockRows + "x" + blockCols, stats);
+        }
+
+        private static List<Pos> TryBuildHiddenBlock(PuzzleGrid grid, int top, int left, int rows, int cols, List<Cell> palette, bool requireAnchor)
+        {
+            var hidden = new List<Pos>(rows * cols);
+            bool hasAnchor = false;
+            for (int r = top; r < top + rows; r++)
+            {
+                for (int c = left; c < left + cols; c++)
+                {
+                    var p = new Pos(r, c);
+                    if (!grid.IsInterior(p)) return null;
+                    Cell cell = grid[r, c];
+                    if (cell.Type != CellType.Empty && cell.Type != CellType.InBallPath)
+                    {
+                        if (IndexIn(palette, cell) < 0) return null;
+                        hasAnchor = true;
+                    }
+                    hidden.Add(p);
+                }
+            }
+            if (requireAnchor && !hasAnchor) return null;
+            return hidden;
+        }
+
+        private static bool HasAnyInteriorRectangle(PuzzleGrid grid, int rows, int cols)
+        {
+            for (int top = 1; top <= grid.Size - 1 - rows; top++)
+            {
+                for (int left = 1; left <= grid.Size - 1 - cols; left++)
+                {
+                    bool ok = true;
+                    for (int r = top; r < top + rows && ok; r++)
+                        for (int c = left; c < left + cols; c++)
+                            if (!grid.IsInterior(new Pos(r, c))) { ok = false; break; }
+                    if (ok) return true;
+                }
+            }
+            return false;
+        }
+
+        private static List<Pos> PickNonConvexHiddenBlock(PuzzleGrid grid, int maxRows, int maxCols, List<Cell> palette, Random rng)
+        {
+            int targetRows = maxRows;
+            int targetCols = maxCols;
+            if (!HasAnyInteriorRectangle(grid, targetRows, targetCols))
+            {
+                int bestArea = 0;
+                for (int r = maxRows; r >= 1; r--)
+                {
+                    for (int c = maxCols; c >= 1; c--)
+                    {
+                        if (r * c > bestArea && HasAnyInteriorRectangle(grid, r, c))
+                        {
+                            bestArea = r * c;
+                            targetRows = r;
+                            targetCols = c;
+                        }
+                    }
+                }
+                if (bestArea == 0) return null;
+            }
+
+            var candidates = new List<List<Pos>>();
+            for (int top = 1; top <= grid.Size - 1 - targetRows; top++)
+            {
+                for (int left = 1; left <= grid.Size - 1 - targetCols; left++)
+                {
+                    List<Pos> block = TryBuildHiddenBlock(grid, top, left, targetRows, targetCols, palette, true);
+                    if (block != null) candidates.Add(block);
+                }
+            }
+            return candidates.Count == 0 ? null : candidates[rng.Next(candidates.Count)];
         }
 
         /// <summary>The puzzle for numbered Deduce-it level <paramref name="level"/>; always the same puzzle for the same level.</summary>
