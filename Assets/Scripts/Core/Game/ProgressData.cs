@@ -45,6 +45,8 @@ namespace LaserTrace.Core
         public readonly Dictionary<string, int> StoryBest = new Dictionary<string, int>();
         /// <summary>Story mode: ids of rooms the player has entered (drives the map).</summary>
         public readonly HashSet<string> StoryVisited = new HashSet<string>();
+        /// <summary>Story mode: ids of the prism shards the player has picked up.</summary>
+        public readonly HashSet<string> StoryFound = new HashSet<string>();
 
         public string ToJson()
         {
@@ -94,6 +96,9 @@ namespace LaserTrace.Core
             var visited = new List<string>(StoryVisited);
             visited.Sort(StringComparer.Ordinal);
             story["visited"] = visited;
+            var found = new List<string>(StoryFound);
+            found.Sort(StringComparer.Ordinal);
+            story["found"] = found;
             if (StoryHasPosition)
             {
                 story["x"] = StoryX;
@@ -142,6 +147,11 @@ namespace LaserTrace.Core
                 if (visitedList != null)
                     foreach (object id in visitedList)
                         if (id is string && ((string)id).Length > 0) data.StoryVisited.Add((string)id);
+                object foundNode;
+                var foundList = story.TryGetValue("found", out foundNode) ? foundNode as List<object> : null;
+                if (foundList != null)
+                    foreach (object id in foundList)
+                        if (id is string && ((string)id).Length > 0) data.StoryFound.Add((string)id);
                 object x, y;
                 if (story.TryGetValue("x", out x) && x is double && story.TryGetValue("y", out y) && y is double)
                 {

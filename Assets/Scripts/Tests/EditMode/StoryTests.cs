@@ -511,4 +511,32 @@ namespace LaserTrace.Tests
             Assert.IsFalse(progress.IsStorySolved(null));
         }
     }
-}
+
+    public class ShardProgressTests
+    {
+        [Test]
+        public void FoundShards_PersistReset_AndIgnoreGarbage()
+        {
+            var store = new InMemoryProgressStore();
+            var progress = new GameProgress(TestUtil.Catalog, store);
+            progress.StartNewStory();
+            Assert.AreEqual(0, progress.FoundShardCount);
+            Assert.IsFalse(progress.HasFoundShard("S01"));
+            Assert.IsTrue(progress.FindStoryShard("S01"));
+            Assert.IsFalse(progress.FindStoryShard("S01"), "a shard can only be found once");
+            progress.FindStoryShard("S07");
+            Assert.AreEqual(2, progress.FoundShardCount);
+
+            var reloaded = new GameProgress(TestUtil.Catalog, store);
+            Assert.IsTrue(reloaded.HasFoundShard("S01"));
+            Assert.IsTrue(reloaded.HasFoundShard("S07"));
+            Assert.IsFalse(reloaded.HasFoundShard("S02"));
+
+            reloaded.StartNewStory();
+            Assert.AreEqual(0, reloaded.FoundShardCount, "a new story forgets the shards");
+
+            ProgressData data = ProgressData.FromJson("{\"story\": {\"found\": [\"A\", 7, \"\", \"B\"]}}");
+            CollectionAssert.AreEquivalent(new[] { "A", "B" }, data.StoryFound);
+            Assert.Throws<ArgumentException>(() => reloaded.FindStoryShard(""));
+        }
+    }}

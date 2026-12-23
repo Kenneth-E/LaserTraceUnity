@@ -29,6 +29,8 @@ namespace LaserTrace.Presentation
         public static AudioClip Thud { get { return Get("thud", 0.28f, ThudSample); } }
         public static AudioClip Thunk { get { return Get("thunk", 0.40f, ThunkSample); } }
         public static AudioClip Whoosh { get { return Get("whoosh", 0.55f, WhooshSample); } }
+        /// <summary>A glassy bell on C5; pitch-shift it to play a melody. Used for the prism shards.</summary>
+        public static AudioClip Chime { get { return Get("chime", 1.1f, ChimeSample); } }
 
         private static AudioClip Get(string key, float seconds, Func<float, float> sample)
         {
@@ -113,6 +115,17 @@ namespace LaserTrace.Presentation
             float low = Mathf.Sin(2f * Mathf.PI * 70f * t) * Mathf.Exp(-t * 9f);
             float scrape = Noise(t, 5f) * Mathf.Exp(-t * 26f) * 0.3f;
             return low * 0.6f + scrape;
+        }
+
+        private static float ChimeSample(float t)
+        {
+            const float f = 523.25f;
+            float attack = Mathf.Clamp01(t / 0.004f);
+            float body = Mathf.Sin(2f * Mathf.PI * f * t) * Mathf.Exp(-t * 3.2f)
+                       + 0.45f * Mathf.Sin(2f * Mathf.PI * f * 2.76f * t) * Mathf.Exp(-t * 6.5f)
+                       + 0.22f * Mathf.Sin(2f * Mathf.PI * f * 5.4f * t) * Mathf.Exp(-t * 13f)
+                       + 0.12f * Mathf.Sin(2f * Mathf.PI * f * 0.5f * t) * Mathf.Exp(-t * 2.2f);
+            return body * attack * 0.5f;
         }
 
         private static float WhooshSample(float t)

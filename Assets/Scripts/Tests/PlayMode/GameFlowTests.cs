@@ -723,5 +723,57 @@ namespace LaserTrace.Tests.PlayMode
             Assert.IsTrue(world.Progress.IsStorySolved("E1"));
             Assert.AreEqual(1, world.Progress.GetStoryBest("E1"), "solved first try");
         }
+
+        [UnityTest]
+        public IEnumerator Facility_PrismShards_ArePickedUpByWalkingIntoThem_Saved_AndGatedByPanels()
+        {
+            yield return LoadScene(SceneNames.Facility);
+            var world = UnityEngine.Object.FindFirstObjectByType<StoryWorld>();
+            yield return WaitUntil(() => world.IsReady, "StoryWorld is ready");
+            world.Progress.StartNewStory();
+            world.RefreshAll(false);
+
+            Func<string, StoryShard> shardNamed = id =>
+            {
+                foreach (StoryShard s in world.Shards) if (s.shardId == id) return s;
+                Assert.Fail("no shard " + id);
+                return null;
+            };
+            Assert.GreaterOrEqual(world.Shards.Count, 10, "shards are placed around the facility");
+            StoryShard first = shardNamed("S01");
+            StoryShard needs = shardNamed("S05");
+            StoryShard par = shardNamed("S06");
+            Assert.IsTrue(first.Available && !first.Collected, "an ordinary shard is just lying there");
+            Assert.IsFalse(needs.Available, "a hidden shard waits for its panel (shown as an outline)");
+            Assert.IsFalse(par.Available, "a par prism waits for a flawless solve");
+
+            // Walking into a shard picks it up, saves it, and then it never comes back.
+            world.Player.Teleport(first.Position);
+            yield return WaitUntil(() => first.Collected, "the shard is collected");
+            Assert.IsTrue(world.Progress.HasFoundShard("S01"));
+            Assert.AreEqual(1, world.Progress.FoundShardCount);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.AreEqual(1f, Time.timeScale, 0.001f, "the pickup hit-stop always ends");
+            Assert.AreEqual(1, world.Progress.FoundShardCount, "it is only collected once");
+
+            // Solving the panel it waits for wakes the hidden shard; the par prism needs a first-try / par solve.
+            world.Progress.SolveStoryPanel("M4");
+            world.RefreshAll(false);
+            Assert.IsTrue(needs.Available);
+            world.Progress.SolveStoryPanel("M6");
+            world.Progress.RecordStoryBest("M6", 9);
+            world.RefreshAll(false);
+            Assert.IsFalse(par.Available, "solved, but not flawlessly");
+            world.Progress.RecordStoryBest("M6", 3); // M6's par is 3 taps
+            world.RefreshAll(false);
+            Assert.IsTrue(par.Available, "a par solve wakes the prism");
+
+            // Resetting the facility puts everything back.
+            world.ResetFacility();
+            yield return null;
+            Assert.IsFalse(first.Collected);
+            Assert.AreEqual(0, world.Progress.FoundShardCount);
+            Assert.IsFalse(par.Available);
+        }
     }
 }

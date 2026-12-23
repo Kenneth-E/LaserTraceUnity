@@ -207,6 +207,47 @@ namespace LaserTrace.Presentation
 
         // ------------------------------------------------------------------ tactile sounds
 
+        /// <summary>One glassy chime note on the pentatonic scale (degree 0 is C5), optionally after a delay.</summary>
+        public static void PlayChime(int degree, float volume = 0.5f, float delay = 0f)
+        {
+            if (!Enabled) return;
+            float pitch = Mathf.Clamp(Mathf.Pow(2f, SemitonesForDegree(degree) / 12f), 0.4f, 4f);
+            Play(ProceduralAudio.Chime, volume, pitch, delay);
+        }
+
+        /// <summary>
+        /// Picking up a prism shard: a glassy rising arpeggio with a sparkle on top and a soft whoosh. The more shards you
+        /// have, the higher the whole phrase starts, so a growing collection is audible.
+        /// </summary>
+        public static void PlayShardPickup(int foundCount)
+        {
+            if (!Enabled) return;
+            int start = Mathf.Min(8, Mathf.Max(0, foundCount - 1) / 2);
+            int[] steps = { 0, 2, 4, 5, 7 };
+            for (int i = 0; i < steps.Length; i++) PlayChime(start + steps[i], 0.5f - i * 0.03f, i * 0.07f);
+            PlayChime(start + 9, 0.28f, 0.42f);
+            PlayChime(start + 12, 0.2f, 0.5f);
+            PlayChime(start, 0.3f, 0.34f);
+            Play(ProceduralAudio.Whoosh, 0.28f, 1.4f, 0f);
+            Play(ProceduralAudio.Pop, 0.35f, 0.6f, 0f);
+        }
+
+        /// <summary>A hidden shard waking up: two soft high notes.</summary>
+        public static void PlayShardReveal()
+        {
+            PlayChime(9, 0.28f);
+            PlayChime(11, 0.22f, 0.12f);
+        }
+
+        /// <summary>The shard lands in its slot in the collection row.</summary>
+        public static void PlayShardSlot(int foundCount)
+        {
+            int d = 5 + Mathf.Min(8, foundCount / 2);
+            PlayChime(d, 0.4f);
+            PlayChime(d + 4, 0.3f, 0.06f);
+            PlayTick(true);
+        }
+
         public static void PlayClick() { PlayClip(ProceduralAudio.Click, 0.45f); }
         public static void PlayTick(bool on) { PlayClip(on ? ProceduralAudio.TickOn : ProceduralAudio.TickOff, 0.5f); }
         public static void PlayPop() { PlayClip(ProceduralAudio.Pop, 0.4f); }

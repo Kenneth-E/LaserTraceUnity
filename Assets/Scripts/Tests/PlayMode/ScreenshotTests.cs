@@ -143,6 +143,27 @@ namespace LaserTrace.Tests.PlayMode
             yield return Shot("10_map");
             Find<MapScreen>("MapScreen").Close();
 
+            // The shard pickup: the burst, the gem flying to the collection row, and the Spectrum Wall filling
+            foreach (string id in new[] { "S02", "S04", "S07", "S10" }) world.Progress.FindStoryShard(id);
+            world.RefreshAll(false);
+            StoryShard pickup = null;
+            foreach (StoryShard s in world.Shards) if (s.shardId == "S01") pickup = s;
+            world.Player.Teleport(new Vector2(-2.7f, -8.4f));
+            Find<CameraFollow>("Main Camera").SnapToTarget();
+            yield return null;
+            yield return Shot("20_shard_before");
+            world.Player.Teleport(pickup.Position);
+            yield return new WaitForSecondsRealtime(0.45f);
+            yield return Shot("21_shard_burst");
+            yield return new WaitForSecondsRealtime(0.55f);
+            yield return Shot("22_shard_flying");
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Shot("23_shard_slot");
+            world.Player.Teleport(new Vector2(-4f, 8.5f));
+            Find<CameraFollow>("Main Camera").SnapToTarget();
+            yield return new WaitForSecondsRealtime(2.5f);
+            yield return Shot("24_spectrum_wall");
+
             // New areas: Tutorial Annex, Prism Tower, Vault II
             foreach (var spot in new[] { new KeyValuePair<string, Vector2>("15_gallery_sleepers", new Vector2(-3f, -19f)), new KeyValuePair<string, Vector2>("16_gallery_echo", new Vector2(-37f, -19f)), new KeyValuePair<string, Vector2>("17_gallery_garden", new Vector2(-71f, -19f)), new KeyValuePair<string, Vector2>("12_annex_a", new Vector2(-16f, -7f)), new KeyValuePair<string, Vector2>("13_tower", new Vector2(0f, 22f)), new KeyValuePair<string, Vector2>("14_vault_north", new Vector2(18f, -9.25f)) })
             {

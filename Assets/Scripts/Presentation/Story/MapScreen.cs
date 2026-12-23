@@ -60,6 +60,18 @@ namespace LaserTrace.Presentation
                 UiFactory.Panel(content, "Dot_" + panel.panelId, dot, anchor, (panel.Position - center) * Scale, new Vector2(14f, 14f));
             }
 
+            foreach (StoryShard shard in world.Shards)
+            {
+                if (!shard.showOnMap) continue;
+                StoryRoom shardRoom = StoryRooms.At(shard.Position);
+                if (shardRoom == null || !world.Progress.HasVisitedStoryRoom(shardRoom.Id)) continue;
+                bool found = world.Progress.HasFoundShard(shard.shardId);
+                RectTransform gem = UiFactory.Place(UiFactory.Create("Shard_" + shard.shardId, content), anchor, (shard.Position - center) * Scale, new Vector2(18f, 18f));
+                UiFactory.AddImage(gem,
+                    found ? Color.Lerp(shard.Tint, Color.white, 0.3f) : new Color(shard.Tint.r, shard.Tint.g, shard.Tint.b, 0.55f),
+                    found ? ProceduralSprites.Shard : ProceduralSprites.ShardOutline);
+            }
+
             UiFactory.Panel(content, "You", Theme.Yellow, anchor, (world.Player.Position - center) * Scale, new Vector2(18f, 18f));
         }
     }
