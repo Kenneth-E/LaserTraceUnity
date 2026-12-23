@@ -124,6 +124,11 @@ namespace LaserTrace.Presentation
                 else SetPaused(!IsPaused);
             }
             if (keyboard != null && keyboard.mKey.wasPressedThisFrame) SoundPlayer.Toggle();
+            if (keyboard != null && keyboard.f9Key.wasPressedThisFrame)
+            {
+                FeelSettings.Toggle();
+                Toast(FeelSettings.ReducedEffects ? "EFFECTS: REDUCED" : "EFFECTS: FULL");
+            }
             if (keyboard != null && keyboard.tabKey.wasPressedThisFrame && mapScreen != null && !panelScreen.IsOpen && !IsPaused) mapScreen.Toggle(this);
 
             player.Frozen = panelScreen.IsOpen || IsPaused || (mapScreen != null && mapScreen.IsOpen);

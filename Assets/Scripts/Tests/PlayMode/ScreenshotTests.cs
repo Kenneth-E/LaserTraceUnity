@@ -94,6 +94,10 @@ namespace LaserTrace.Tests.PlayMode
             UnityEngine.EventSystems.ExecuteEvents.Execute(cellTarget, new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current), UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
             yield return null;
             Find<Button>("ConfirmButton").onClick.Invoke();
+            yield return new WaitForSeconds(0.75f);
+            yield return Shot("3a_beam_midflight");
+            yield return new WaitForSeconds(1.0f);
+            yield return Shot("3b_beam_held");
             yield return new WaitForSeconds(3.0f);
             yield return new WaitUntil(() => !world.Screen.IsOpen);
             yield return Shot("4_facility_door_opened");

@@ -362,6 +362,11 @@ namespace LaserTrace.Presentation
 
         private IEnumerator AnswerRoutine(AnswerResult answer, int multiplierBefore)
         {
+            feedbackText.text = "";
+            // The beam plays first; the verdict lands when it arrives (anticipation, then payoff).
+            yield return board.PlayLaser(answer);
+
+
             if (_mode == GameMode.Challenge)
             {
                 feedbackText.text = answer.IsCorrect ? "+" + _challenge.LastPoints : "INCORRECT";
@@ -384,7 +389,6 @@ namespace LaserTrace.Presentation
             }
             feedbackText.color = answer.IsCorrect ? Theme.Green : Theme.Red;
 
-            yield return board.PlayLaser(answer);
             yield return new WaitForSeconds(1.0f);
             feedbackText.text = "";
 
