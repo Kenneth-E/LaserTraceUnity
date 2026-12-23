@@ -632,6 +632,119 @@ namespace LaserTrace.EditorTools
             }
         }
 
+        /// <summary>
+        /// The Annex wing south of the Entrance: five chambers in a row going west (Sleepers, One-Way Glass, Echoes, Cog and Wedge, Mirror Garden).
+        /// Door_Gallery opens once the first Mirror set is done; each later door opens when the chamber's set is complete.
+        /// Panels inside a chamber are chain powered; the first panel of a chamber is powered by the previous chamber's capstone.
+        /// </summary>
+        private static void BuildAnnexWing(Transform parent, Dictionary<string, StoryPuzzleAsset> assets, StoryPanel gateSource, StorySet gateSet,
+            Sprite floorSprite, Sprite wallN, Sprite wallS, Sprite wallW, Sprite wallE, Sprite doorSprite, Sprite kioskSprite, Sprite cableSprite, Sprite white)
+        {
+            string[][] ids =
+            {
+                new[] { "S1", "S2", "S3", "S4" },
+                new[] { "D1", "D2", "D3", "D4", "D5" },
+                new[] { "K1", "K2", "K3", "K4", "K5" },
+                new[] { "Q1", "Q2", "Q3", "Q4" },
+                new[] { "G1", "G2", "G3", "G4" }
+            };
+            string[] names = { "Sleepers", "OneWay", "Echo", "Cog", "Garden" };
+            string[] titles = { "Sleepers", "One-Way Glass", "Echoes", "Cog and Wedge", "Mirror Garden" };
+            Color[] roomTints = { StoryRooms.SleeperTint, StoryRooms.OneWayTint, StoryRooms.EchoTint, StoryRooms.CogTint, StoryRooms.GardenTint };
+            float[] centers = { -3f, -20f, -37f, -54f, -71f };
+            float[] firstX = { 0f, -15.6f, -32.6f, -50.1f, -67.1f };
+            float[] spacing = { 2.4f, 2.2f, 2.2f, 2.6f, 2.6f };
+
+            // The way in from the Entrance
+            Color corrTint = Color.Lerp(Color.white, roomTints[0], 0.4f);
+            MakeFloor(parent, "Floor_GalleryCorr", new Vector2(0f, -13.25f), new Vector2(4f, 3.5f), floorSprite, corrTint);
+            MakeWall(parent, "Wall_GalleryCorr_W", new Vector2(-1.75f, -13f), new Vector2(0.6f, 2.7f), wallW);
+            MakeWall(parent, "Wall_GalleryCorr_E", new Vector2(1.75f, -13f), new Vector2(0.6f, 2.7f), wallE);
+            StoryDoor gate = MakeDoor(parent, "Door_Gallery", new Vector2(0f, -11.25f), new Vector2(3f, 0.6f), null, doorSprite);
+            gate.requiresSets = new[] { gateSet };
+
+            StoryPanel previous = null;
+            for (int n = 0; n < ids.Length; n++)
+            {
+                float c = centers[n];
+                Color tint = Color.Lerp(Color.white, roomTints[n], 0.4f);
+                string tag = names[n];
+                MakeFloor(parent, "Floor_Gallery" + tag, new Vector2(c, -19f), new Vector2(12f, 8f), floorSprite, tint);
+                MakePointLight(parent, "Light_Gallery" + tag, new Vector2(c, -19f), 8f, 0.85f, roomTints[n], false);
+
+                // North wall (the first chamber has a gap for the way in), south wall
+                if (n == 0)
+                {
+                    MakeWall(parent, "Wall_Gallery" + tag + "_NW", new Vector2(c - 2.375f, -14.75f), new Vector2(7.75f, 0.8f), wallN);
+                    MakeWall(parent, "Wall_Gallery" + tag + "_NE", new Vector2(2.375f, -14.75f), new Vector2(1.75f, 0.8f), wallN);
+                }
+                else
+                {
+                    MakeWall(parent, "Wall_Gallery" + tag + "_N", new Vector2(c, -14.75f), new Vector2(12.5f, 0.8f), wallN);
+                }
+                MakeWall(parent, "Wall_Gallery" + tag + "_S", new Vector2(c, -23.25f), new Vector2(12.5f, 0.8f), wallS);
+
+                // East wall: solid for the first chamber, otherwise a gap (y -19.5 .. -16.5) for the corridor from the previous chamber
+                float eastX = c + 6.25f;
+                if (n == 0)
+                {
+                    MakeWall(parent, "Wall_Gallery" + tag + "_E", new Vector2(eastX, -19f), new Vector2(0.8f, 9.3f), wallE);
+                }
+                else
+                {
+                    MakeWall(parent, "Wall_Gallery" + tag + "_EN", new Vector2(eastX, -15.425f), new Vector2(0.8f, 2.15f), wallE);
+                    MakeWall(parent, "Wall_Gallery" + tag + "_ES", new Vector2(eastX, -21.575f), new Vector2(0.8f, 4.15f), wallE);
+                }
+
+                // West wall: solid for the last chamber, otherwise a door in the gap
+                float westX = c - 6.25f;
+                if (n == ids.Length - 1)
+                {
+                    MakeWall(parent, "Wall_Gallery" + tag + "_W", new Vector2(westX, -19f), new Vector2(0.8f, 9.3f), wallW);
+                }
+                else
+                {
+                    MakeWall(parent, "Wall_Gallery" + tag + "_WN", new Vector2(westX, -15.425f), new Vector2(0.8f, 2.15f), wallW);
+                    MakeWall(parent, "Wall_Gallery" + tag + "_WS", new Vector2(westX, -21.575f), new Vector2(0.8f, 4.15f), wallW);
+                    float cx = c - 8.5f;
+                    MakeFloor(parent, "Floor_GalleryCorr" + (n + 1), new Vector2(cx, -18f), new Vector2(5f, 4f), floorSprite, Color.Lerp(Color.white, roomTints[n + 1], 0.4f));
+                    MakeWall(parent, "Wall_GalleryCorr" + (n + 1) + "_N", new Vector2(cx, -16.2f), new Vector2(4.5f, 0.6f), wallN);
+                    MakeWall(parent, "Wall_GalleryCorr" + (n + 1) + "_S", new Vector2(cx, -19.8f), new Vector2(4.5f, 0.6f), wallS);
+                }
+
+                // Panels in a row, chain powered
+                var panels = new StoryPanel[ids[n].Length];
+                var xs = new float[panels.Length];
+                for (int i = 0; i < panels.Length; i++)
+                {
+                    xs[i] = firstX[n] - i * spacing[n];
+                    StoryPanel[] power = i > 0 ? new[] { panels[i - 1] } : (previous != null ? new[] { previous } : null);
+                    panels[i] = MakePanel(parent, ids[n][i], "ANNEX", new Vector2(xs[i], -20.5f), assets[ids[n][i]], power, kioskSprite, white);
+                }
+                if (n == 0) panels[0].poweredBySets = new[] { gateSet };
+                MakeSet(parent, "Set_Gallery" + tag, titles[n], panels, new Vector2(c - (panels.Length - 1) * 0.21f, -15.55f), roomTints[n], white);
+
+                // Cables: feed into the first panel, then along the row
+                if (n == 0)
+                    MakeCable(parent, "Cable_Gallery_In", gateSource, new[] { new Vector2(0f, -11.25f), new Vector2(0f, -20.5f) }, cableSprite);
+                else
+                {
+                    float prevDoorX = centers[n - 1] - 6.25f;
+                    MakeCable(parent, "Cable_Gallery" + tag + "_In", previous, new[] { new Vector2(prevDoorX, -18f), new Vector2(xs[0], -18f), new Vector2(xs[0], -20.5f) }, cableSprite);
+                }
+                for (int i = 0; i + 1 < panels.Length; i++)
+                    MakeCable(parent, "Cable_" + ids[n][i] + "_" + ids[n][i + 1], panels[i], new[] { new Vector2(xs[i], -20.5f), new Vector2(xs[i + 1], -20.5f) }, cableSprite);
+
+                StoryPanel last = panels[panels.Length - 1];
+                if (n < ids.Length - 1)
+                {
+                    MakeCable(parent, "Cable_" + last.panelId + "_Door", last, new[] { new Vector2(xs[xs.Length - 1], -20.5f), new Vector2(xs[xs.Length - 1], -18f), new Vector2(westX, -18f) }, cableSprite);
+                    MakeDoor(parent, "Door_Gallery_" + tag, new Vector2(westX, -18f), new Vector2(0.6f, 3f), panels, doorSprite);
+                }
+                previous = last;
+            }
+        }
+
         private static void BuildFacility(Font font)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -712,7 +825,9 @@ namespace LaserTrace.EditorTools
 
             // Perimeter Walls with Colliders
             // Entrance
-            MakeWall(env.transform, "Wall_Ent_S", new Vector2(0f, -11.25f), new Vector2(10.5f, 0.8f), wallSpriteS);
+            // South wall has a gap (x -1.5 .. 1.5) for Door_Gallery, the way into the Annex wing
+            MakeWall(env.transform, "Wall_Ent_S_W", new Vector2(-3.575f, -11.25f), new Vector2(4.15f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_Ent_S_E", new Vector2(3.575f, -11.25f), new Vector2(4.15f, 0.8f), wallSpriteS);
             // West wall is split to leave a gap for Door_Annex (y -7.5 .. -4.5), the way into the Tutorial Annex.
             MakeWall(env.transform, "Wall_Ent_W_N", new Vector2(-5.25f, -2.625f), new Vector2(0.8f, 3.75f), wallSpriteW);
             MakeWall(env.transform, "Wall_Ent_W_S", new Vector2(-5.25f, -9.375f), new Vector2(0.8f, 3.75f), wallSpriteW);
@@ -1005,6 +1120,9 @@ namespace LaserTrace.EditorTools
             MakeCable(env.transform, "Cable_DoorB_T7", t6, new[] { new Vector2(-36.25f, -6f), new Vector2(-43f, -6f), new Vector2(-43f, -8.5f) }, cableSprite);
             MakeCable(env.transform, "Cable_T7_T8", t7, new[] { new Vector2(-43f, -8.5f), new Vector2(-46f, -8.5f) }, cableSprite);
             MakeCable(env.transform, "Cable_T8_T9", t8, new[] { new Vector2(-46f, -8.5f), new Vector2(-49f, -8.5f) }, cableSprite);
+
+            // Annex wing south of the Entrance (Sleepers, One-Way Glass, Echoes, Cog and Wedge, Mirror Garden): gated on the first Mirror set
+            BuildAnnexWing(env.transform, puzzleAssets, m2, setM1, floorSprite, wallSpriteN, wallSpriteS, wallSpriteW, wallSpriteE, doorSprite, kioskSprite, cableSprite, white);
             // Panels you placed with Panel Studio (LaserTrace > Panel Studio)
             AddCustomPanels(env.transform, kioskSprite, white);
 

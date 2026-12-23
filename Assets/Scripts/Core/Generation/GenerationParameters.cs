@@ -17,10 +17,13 @@ namespace LaserTrace.Core
         /// Listing a type several times makes it proportionally more likely to be picked.
         /// </summary>
         public IReadOnlyList<CellType> ObjectTypes { get; private set; }
+        public GridShape Shape { get; private set; }
 
-        public GenerationParameters(int size, int minObjects, int maxObjects, IEnumerable<CellType> objectTypes)
+        public GenerationParameters(int size, int minObjects, int maxObjects, IEnumerable<CellType> objectTypes, GridShape shape = GridShape.Square)
         {
             if (objectTypes == null) throw new ArgumentNullException("objectTypes");
+            if (!Enum.IsDefined(typeof(GridShape), shape))
+                throw new ArgumentException("Unknown grid shape: " + shape, "shape");
 
             var types = new List<CellType>();
             foreach (CellType t in objectTypes)
@@ -32,12 +35,14 @@ namespace LaserTrace.Core
             }
 
             if (size < 3) throw new ArgumentOutOfRangeException("size", size, "Grid size must be at least 3");
+            if (shape != GridShape.Square && size < 5)
+                throw new ArgumentOutOfRangeException("size", size, "Non-convex grid shapes require size at least 5");
             if (types.Count == 0) throw new ArgumentException("At least one object type is required", "objectTypes");
             if (minObjects < 0) throw new ArgumentOutOfRangeException("minObjects", minObjects, "Must not be negative");
             if (maxObjects < minObjects)
                 throw new ArgumentException("maxObjects (" + maxObjects + ") must be >= minObjects (" + minObjects + ")", "maxObjects");
 
-            int interiorCells = (size - 2) * (size - 2);
+            int interiorCells = GridShapes.CountInteriorCells(shape, size);
             if (minObjects > interiorCells)
                 throw new ArgumentException("minObjects (" + minObjects + ") cannot exceed the " + interiorCells + " interior cells", "minObjects");
 
@@ -45,20 +50,22 @@ namespace LaserTrace.Core
             MinObjects = minObjects;
             MaxObjects = maxObjects;
             ObjectTypes = types;
+            Shape = shape;
         }
 
         /// <summary>Convenience for data files that store types as integer codes.</summary>
-        public static GenerationParameters FromCodes(int size, int minObjects, int maxObjects, IEnumerable<int> typeCodes)
+        public static GenerationParameters FromCodes(int size, int minObjects, int maxObjects, IEnumerable<int> typeCodes, GridShape shape = GridShape.Square)
         {
             if (typeCodes == null) throw new ArgumentNullException("typeCodes");
             var types = new List<CellType>();
             foreach (int code in typeCodes) types.Add((CellType)code);
-            return new GenerationParameters(size, minObjects, maxObjects, types);
+            return new GenerationParameters(size, minObjects, maxObjects, types, shape);
         }
 
         public override string ToString()
         {
-            return "size=" + Size + " objects=[" + MinObjects + "," + MaxObjects + "] types=[" + string.Join(",", ObjectTypes) + "]";
+            string s = "size=" + Size + " objects=[" + MinObjects + "," + MaxObjects + "] types=[" + string.Join(",", ObjectTypes) + "]";
+            return Shape == GridShape.Square ? s : s + " shape=" + Shape;
         }
     }
 

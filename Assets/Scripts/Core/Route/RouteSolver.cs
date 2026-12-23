@@ -47,7 +47,10 @@ namespace LaserTrace.Core
             var pieces = new List<Pos>();
             for (int r = 1; r < grid.Size - 1; r++)
                 for (int c = 1; c < grid.Size - 1; c++)
-                    if (RoutePuzzle.IsTappable(grid[r, c].Type)) pieces.Add(new Pos(r, c));
+                {
+                    var pos = new Pos(r, c);
+                    if (grid.IsInterior(pos) && RoutePuzzle.IsTappable(grid[r, c].Type)) pieces.Add(pos);
+                }
             return pieces;
         }
 

@@ -322,6 +322,32 @@ namespace LaserTrace.Tests
             CollectionAssert.AreEqual(new[] { new Pos(5, 1), new Pos(5, 4) }, b2.Exits);
             Assert.AreEqual(1, b2.Par);
 
+            // Annex wing: Sleepers (AS1-AS4), One-Way Glass (DW1-DW5), Echoes (EC1-EC5), Cog and Wedge (CR1-CR4), Mirror Garden (MG1-MG4).
+            CollectionAssert.AreEqual(new[] { new Pos(4, 2) }, check("S1").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(2, 0) }, check("S2").Exits);
+            Assert.AreEqual(1, check("S3").Par);
+            CollectionAssert.AreEqual(new[] { new Pos(3, 0) }, check("S4").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(2, 4) }, check("D1").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(0, 2) }, check("D2").Exits);
+            Assert.AreEqual(3, check("D3").Par);
+            CollectionAssert.AreEqual(new[] { new Pos(3, 0) }, check("D4").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(0, 2) }, check("D5").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(1, 4) }, check("K1").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(1, 0) }, check("K2").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(0, 3) }, check("K3").Exits);
+            Assert.AreEqual(1, check("K4").Par);
+            CollectionAssert.AreEqual(new[] { new Pos(4, 3) }, check("K5").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(2, 0) }, check("Q1").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(2, 4) }, check("Q2").Exits);
+            Assert.AreEqual(1, check("Q3").Par);
+            CollectionAssert.AreEqual(new[] { new Pos(4, 3) }, check("Q4").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(5, 2) }, check("G1").Exits);
+            Assert.AreEqual(1, check("G2").Par);
+            Assert.AreEqual(2, check("G3").Par);
+            StoryPanelValidation g4 = check("G4");
+            CollectionAssert.AreEqual(new[] { new Pos(1, 0), new Pos(4, 5), new Pos(5, 1) }, g4.Exits);
+            Assert.AreEqual(1, g4.Par);
+
             // The Hub's branch panel: three exits in reading order, cheapest answer is one tap.
             StoryPanelValidation h1 = check("H1");
             CollectionAssert.AreEqual(new[] { new Pos(2, 5), new Pos(4, 0), new Pos(4, 5) }, h1.Exits);

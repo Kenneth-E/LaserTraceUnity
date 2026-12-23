@@ -17,7 +17,9 @@ namespace LaserTrace.Core
         Wall = 11,
         TriangleBumper = 12,
         /// <summary>Like RotatorButton but turns rotatable objects counter-clockwise.</summary>
-        CounterRotatorButton = 13
+        CounterRotatorButton = 13,
+        /// <summary>Cut-out cell outside the board silhouette on non-convex grids.</summary>
+        Void = 14
     }
 
     public static class CellTypeExtensions

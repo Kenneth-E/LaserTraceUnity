@@ -78,14 +78,60 @@ namespace LaserTrace.Core
             return p.Row >= 0 && p.Row < Size && p.Col >= 0 && p.Col < Size;
         }
 
-        public bool IsEdge(Pos p)
+        public bool IsVoid(Pos p)
         {
-            return p.Row == 0 || p.Row == Size - 1 || p.Col == 0 || p.Col == Size - 1;
+            return InBounds(p) && Types[p.Row, p.Col] == CellType.Void;
+        }
+
+        public bool InBoard(Pos p)
+        {
+            return InBounds(p) && Types[p.Row, p.Col] != CellType.Void;
         }
 
         public bool IsInterior(Pos p)
         {
-            return p.Row > 0 && p.Row < Size - 1 && p.Col > 0 && p.Col < Size - 1;
+            return p.Row > 0 && p.Row < Size - 1 && p.Col > 0 && p.Col < Size - 1 &&
+                   Types[p.Row, p.Col] != CellType.Void &&
+                   Types[p.Row - 1, p.Col] != CellType.Void &&
+                   Types[p.Row + 1, p.Col] != CellType.Void &&
+                   Types[p.Row, p.Col - 1] != CellType.Void &&
+                   Types[p.Row, p.Col + 1] != CellType.Void;
+        }
+
+        public bool IsEdge(Pos p)
+        {
+            return InBoard(p) && !IsInterior(p);
+        }
+
+        public int InteriorNeighborCount(Pos p)
+        {
+            if (!InBounds(p)) return 0;
+            int count = 0;
+            if (IsInterior(new Pos(p.Row - 1, p.Col))) count++;
+            if (IsInterior(new Pos(p.Row + 1, p.Col))) count++;
+            if (IsInterior(new Pos(p.Row, p.Col - 1))) count++;
+            if (IsInterior(new Pos(p.Row, p.Col + 1))) count++;
+            return count;
+        }
+
+        public bool IsCorner(Pos p)
+        {
+            return IsEdge(p) && InteriorNeighborCount(p) == 0;
+        }
+
+        public bool CanBeEntry(Pos p)
+        {
+            return IsEdge(p) && InteriorNeighborCount(p) == 1;
+        }
+
+        public Direction EntryDirectionFor(Pos edge)
+        {
+            if (!CanBeEntry(edge))
+                throw new ArgumentException("Cell " + edge + " cannot be an entry cell", "edge");
+            if (IsInterior(new Pos(edge.Row + 1, edge.Col))) return Direction.Down;
+            if (IsInterior(new Pos(edge.Row - 1, edge.Col))) return Direction.Up;
+            if (IsInterior(new Pos(edge.Row, edge.Col + 1))) return Direction.Right;
+            return Direction.Left;
         }
 
         public CellType TypeAt(Pos p)

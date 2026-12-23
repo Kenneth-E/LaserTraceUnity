@@ -33,6 +33,7 @@ namespace LaserTrace.Core
         private readonly List<Pos> _scratch = new List<Pos>();
         private readonly List<CellType> _missing = new List<CellType>();
         private readonly int[] _typeCounts = new int[Enum.GetValues(typeof(CellType)).Length];
+        private readonly GridShape _resolvedShape;
 
         private LaserEngine _engine;
         private int _objectsPlaced;
@@ -59,9 +60,19 @@ namespace LaserTrace.Core
                 if (t != CellType.Teleporter && t != CellType.Splitter) _dummyTypes.Add(t);
             }
 
+            _resolvedShape = ResolveShape(p.Shape, p.Size, p.MinObjects);
+            if (_resolvedShape != GridShape.Square)
+            {
+                int quarterTurns = Next(0, 3);
+                bool[,] voidMask = GridShapes.BuildVoidMask(_resolvedShape, p.Size, quarterTurns);
+                for (int r = 0; r < p.Size; r++)
+                    for (int c = 0; c < p.Size; c++)
+                        if (voidMask[r, c]) _g.Types[r, c] = CellType.Void;
+            }
+
             for (int r = 1; r < p.Size - 1; r++)
                 for (int c = 1; c < p.Size - 1; c++)
-                    _open[r, c] = true;
+                    _open[r, c] = _g.IsInterior(new Pos(r, c));
         }
 
         /// <summary>Returns a verified puzzle, or null with <see cref="Reason"/> set.</summary>
@@ -69,7 +80,7 @@ namespace LaserTrace.Core
         {
             Pos entry = RandomEntry();
             _g.Entry = entry;
-            _g.EntryDirection = PuzzleGrid.DirectionFromEdge(entry, _p.Size);
+            _g.EntryDirection = _g.EntryDirectionFor(entry);
             _g.Types[entry.Row, entry.Col] = CellType.Entry;
 
             _engine = new LaserEngine(_g);
@@ -236,6 +247,7 @@ namespace LaserTrace.Core
             Pos cur = from.Step(dir);
             while (true)
             {
+                if (!_g.IsInterior(cur)) return false;
                 CellType t = _g.Types[cur.Row, cur.Col];
                 if (t != CellType.Empty && t != CellType.InBallPath) return false;
                 if (cur == target) return true;
@@ -269,7 +281,7 @@ namespace LaserTrace.Core
             var candidates = new List<Pos>();
             for (int r = 1; r < _p.Size - 1; r++)
                 for (int c = 1; c < _p.Size - 1; c++)
-                    if (_open[r, c] && _g.Types[r, c] == CellType.Empty && !(r == first.Row && c == first.Col))
+                    if (_open[r, c] && _g.IsInterior(new Pos(r, c)) && _g.Types[r, c] == CellType.Empty && !(r == first.Row && c == first.Col))
                         candidates.Add(new Pos(r, c));
             if (candidates.Count == 0) return false;
 
@@ -376,7 +388,7 @@ namespace LaserTrace.Core
             var free = new List<Pos>();
             for (int r = 1; r < _p.Size - 1; r++)
                 for (int c = 1; c < _p.Size - 1; c++)
-                    if (_open[r, c] && _g.Types[r, c] == CellType.Empty) free.Add(new Pos(r, c));
+                    if (_open[r, c] && _g.IsInterior(new Pos(r, c)) && _g.Types[r, c] == CellType.Empty) free.Add(new Pos(r, c));
 
             if (_dummyTypes.Count == 0 || free.Count == 0) return;
 
@@ -405,17 +417,47 @@ namespace LaserTrace.Core
 
         // ------------------------------------------------------------------ helpers
 
+        private GridShape ResolveShape(GridShape requested, int size, int minObjects)
+        {
+            if (requested == GridShape.Square) return GridShape.Square;
+            if (requested != GridShape.RandomNonConvex) return requested;
+
+            IReadOnlyList<GridShape> concrete = GridShapes.ConcreteNonConvexShapes;
+            var fitting = new List<GridShape>(concrete.Count);
+            for (int i = 0; i < concrete.Count; i++)
+            {
+                if (GridShapes.CountInteriorCells(concrete[i], size) >= minObjects)
+                    fitting.Add(concrete[i]);
+            }
+            if (fitting.Count == 0) return GridShape.Square;
+            return fitting[Next(0, fitting.Count - 1)];
+        }
+
         private Pos RandomEntry()
         {
-            int side = Next(0, 3);
-            int along = Next(1, _p.Size - 2);
-            switch (side)
+            if (_resolvedShape == GridShape.Square && _p.Shape == GridShape.Square)
             {
-                case 0: return new Pos(0, along);
-                case 1: return new Pos(_p.Size - 1, along);
-                case 2: return new Pos(along, 0);
-                default: return new Pos(along, _p.Size - 1);
+                int side = Next(0, 3);
+                int along = Next(1, _p.Size - 2);
+                switch (side)
+                {
+                    case 0: return new Pos(0, along);
+                    case 1: return new Pos(_p.Size - 1, along);
+                    case 2: return new Pos(along, 0);
+                    default: return new Pos(along, _p.Size - 1);
+                }
             }
+
+            _scratch.Clear();
+            for (int r = 0; r < _p.Size; r++)
+            {
+                for (int c = 0; c < _p.Size; c++)
+                {
+                    var pos = new Pos(r, c);
+                    if (_g.CanBeEntry(pos)) _scratch.Add(pos);
+                }
+            }
+            return _scratch[Next(0, _scratch.Count - 1)];
         }
 
         private Orientation RandomOrientation(CellType type)

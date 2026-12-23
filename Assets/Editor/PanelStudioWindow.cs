@@ -332,7 +332,7 @@ namespace LaserTrace.EditorTools
                 for (int c = 0; c < size; c++)
                 {
                     var rect = new Rect(board.x + c * cell, board.y + r * cell, cell, cell);
-                    DrawBoardCell(rect, cells[r, c], new Pos(r, c), size, Array.IndexOf(selection, new Pos(r, c)) >= 0, Array.IndexOf(targets, new Pos(r, c)) >= 0);
+                    DrawBoardCell(rect, cells, new Pos(r, c), size, Array.IndexOf(selection, new Pos(r, c)) >= 0, Array.IndexOf(targets, new Pos(r, c)) >= 0);
                 }
             }
 
@@ -375,17 +375,32 @@ namespace LaserTrace.EditorTools
             return EditCells();
         }
 
-        private void DrawBoardCell(Rect rect, Cell cell, Pos pos, int size, bool selected, bool isTarget)
+        private void DrawBoardCell(Rect rect, Cell[,] cells, Pos pos, int size, bool selected, bool isTarget)
         {
-            bool corner = (pos.Row == 0 || pos.Row == size - 1) && (pos.Col == 0 || pos.Col == size - 1);
-            bool edge = pos.Row == 0 || pos.Col == 0 || pos.Row == size - 1 || pos.Col == size - 1;
+            Cell cell = cells[pos.Row, pos.Col];
+            if (cell.Type == CellType.Void)
+            {
+                if (!_playing)
+                {
+                    Color voidBg = _hover == pos ? Color.Lerp(new Color(0.05f, 0.06f, 0.09f), Color.white, 0.12f) : new Color(0.05f, 0.06f, 0.09f);
+                    EditorGUI.DrawRect(new Rect(rect.x + 1f, rect.y + 1f, rect.width - 2f, rect.height - 2f), voidBg);
+                    var voidStyle = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleCenter };
+                    voidStyle.normal.textColor = new Color(1f, 1f, 1f, 0.28f);
+                    GUI.Label(rect, "_", voidStyle);
+                }
+                return;
+            }
+
+            bool interior = IsCellInterior(cells, pos, size);
+            bool edge = !interior;
+            bool corner = edge && CountInteriorNeighbors(cells, pos, size) == 0;
             Color bg = corner ? new Color(0.03f, 0.03f, 0.05f) : edge ? new Color(0.13f, 0.38f, 0.32f) : new Color(0.16f, 0.12f, 0.28f);
             if (!_playing && _hover == pos && !corner) bg = Color.Lerp(bg, Color.white, 0.18f);
             EditorGUI.DrawRect(new Rect(rect.x + 1f, rect.y + 1f, rect.width - 2f, rect.height - 2f), bg);
             if (corner) return;
 
             string token = GridText.Token(cell);
-            DrawCellContents(new Rect(rect.x + 2f, rect.y + 2f, rect.width - 4f, rect.height - 4f), cell, pos, size, token);
+            DrawCellContents(new Rect(rect.x + 2f, rect.y + 2f, rect.width - 4f, rect.height - 4f), cell, pos, size, token, cells);
 
             if (selected) DrawOutline(rect, new Color(1f, 0.9f, 0.2f), 4f);
             if (isTarget) DrawOutline(rect, new Color(1f, 0.55f, 0.1f), 4f);
@@ -400,13 +415,26 @@ namespace LaserTrace.EditorTools
         }
 
         /// <summary>Draws one piece with the game's art. <paramref name="pos"/> may be Invalid (palette preview).</summary>
-        private void DrawCellContents(Rect rect, Cell cell, Pos pos, int size, string token)
+        private void DrawCellContents(Rect rect, Cell cell, Pos pos, int size, string token, Cell[,] boardCells = null)
         {
             if (cell.Type == CellType.Empty) return;
+            if (cell.Type == CellType.Void)
+            {
+                if (!pos.IsValid)
+                {
+                    EditorGUI.DrawRect(rect, new Color(0.06f, 0.07f, 0.10f));
+                    var voidStyle = new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter };
+                    voidStyle.normal.textColor = new Color(0.7f, 0.75f, 0.85f);
+                    GUI.Label(rect, "_", voidStyle);
+                }
+                return;
+            }
 
             if (cell.Type == CellType.Entry)
             {
-                Direction dir = pos.IsValid && size > 0 && IsEdge(pos, size) ? PuzzleGrid.DirectionFromEdge(pos, size) : Direction.Down;
+                Direction dir = Direction.Down;
+                if (pos.IsValid && size > 0)
+                    dir = boardCells != null ? InwardEntryDirection(boardCells, pos, size) : (IsEdge(pos, size) ? PuzzleGrid.DirectionFromEdge(pos, size) : Direction.Down);
                 DrawSprite(rect, ObjectVisuals.EntrySprite(), ObjectVisuals.EntryTint(), ObjectVisuals.EntryTurns(dir));
                 return;
             }
@@ -434,6 +462,35 @@ namespace LaserTrace.EditorTools
         private static bool IsEdge(Pos p, int size)
         {
             return p.Row == 0 || p.Col == 0 || p.Row == size - 1 || p.Col == size - 1;
+        }
+
+        private static bool IsCellInterior(Cell[,] cells, Pos p, int size)
+        {
+            return p.Row > 0 && p.Row < size - 1 && p.Col > 0 && p.Col < size - 1 &&
+                   cells[p.Row, p.Col].Type != CellType.Void &&
+                   cells[p.Row - 1, p.Col].Type != CellType.Void &&
+                   cells[p.Row + 1, p.Col].Type != CellType.Void &&
+                   cells[p.Row, p.Col - 1].Type != CellType.Void &&
+                   cells[p.Row, p.Col + 1].Type != CellType.Void;
+        }
+
+        private static int CountInteriorNeighbors(Cell[,] cells, Pos p, int size)
+        {
+            int count = 0;
+            if (IsCellInterior(cells, new Pos(p.Row - 1, p.Col), size)) count++;
+            if (IsCellInterior(cells, new Pos(p.Row + 1, p.Col), size)) count++;
+            if (IsCellInterior(cells, new Pos(p.Row, p.Col - 1), size)) count++;
+            if (IsCellInterior(cells, new Pos(p.Row, p.Col + 1), size)) count++;
+            return count;
+        }
+
+        private static Direction InwardEntryDirection(Cell[,] cells, Pos edge, int size)
+        {
+            if (IsCellInterior(cells, new Pos(edge.Row + 1, edge.Col), size)) return Direction.Down;
+            if (IsCellInterior(cells, new Pos(edge.Row - 1, edge.Col), size)) return Direction.Up;
+            if (IsCellInterior(cells, new Pos(edge.Row, edge.Col + 1), size)) return Direction.Right;
+            if (IsCellInterior(cells, new Pos(edge.Row, edge.Col - 1), size)) return Direction.Left;
+            return IsEdge(edge, size) ? PuzzleGrid.DirectionFromEdge(edge, size) : Direction.Down;
         }
 
         private static void DrawSprite(Rect rect, Sprite sprite, Color tint, int quarterTurns)
@@ -557,15 +614,22 @@ namespace LaserTrace.EditorTools
         private void PaintAt(Pos pos, string token)
         {
             int size = _asset.rows.Length;
-            bool corner = (pos.Row == 0 || pos.Row == size - 1) && (pos.Col == 0 || pos.Col == size - 1);
-            bool edge = IsEdge(pos, size);
             Cell cell;
             if (!GridText.TryParseToken(token, out cell)) return;
 
-            if (corner && token != ".") { Say("Corners are always empty.", MessageType.Info); return; }
-            bool edgeToken = cell.Type == CellType.Entry || cell.Type == CellType.Exit;
-            if (edgeToken && !edge) { Say("The entry (E) and exits (X) go on the outer edge.", MessageType.Info); return; }
-            if (!edgeToken && token != "." && edge) { Say("Pieces go inside the board; the edge is for the entry and exits.", MessageType.Info); return; }
+            if (token != "." && token != "_")
+            {
+                Cell[,] current = EditCells();
+                current[pos.Row, pos.Col] = Cell.Empty;
+                bool interior = IsCellInterior(current, pos, size);
+                bool edge = !interior;
+                bool corner = edge && CountInteriorNeighbors(current, pos, size) == 0;
+
+                if (corner) { Say("Corners are always empty.", MessageType.Info); return; }
+                bool edgeToken = cell.Type == CellType.Entry || cell.Type == CellType.Exit;
+                if (edgeToken && !edge) { Say("The entry (E) and exits (X) go on an edge cell.", MessageType.Info); return; }
+                if (!edgeToken && edge) { Say("Pieces go inside the board; the edge is for the entry and exits.", MessageType.Info); return; }
+            }
 
             string[][] tokens = ReadTokens();
             if (tokens[pos.Row][pos.Col] == token) return;

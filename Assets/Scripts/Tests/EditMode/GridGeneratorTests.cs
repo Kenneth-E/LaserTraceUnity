@@ -173,6 +173,11 @@ namespace LaserTrace.Tests
                 {
                     var pos = new Pos(r, c);
                     CellType t = g[pos].Type;
+                    if (!g.IsInterior(pos))
+                    {
+                        Assert.AreNotEqual(CellType.InBallPath, t, "non-interior cell " + pos + " must not be InBallPath\n" + ctx);
+                        continue;
+                    }
                     if (visited.Contains(pos) && !t.IsPlaceableObject())
                         Assert.AreEqual(CellType.InBallPath, t, "visited empty cell " + pos + " should be InBallPath\n" + ctx);
                     if (!visited.Contains(pos))
