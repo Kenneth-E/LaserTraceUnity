@@ -118,6 +118,7 @@ namespace LaserTrace.Presentation
         {
             if (button == null) return;
             button.onClick.RemoveAllListeners();
+            button.onClick.AddListener(SoundPlayer.PlayClick); // every button clicks
             if (action != null) button.onClick.AddListener(action);
         }
 

@@ -43,6 +43,7 @@ namespace LaserTrace.Presentation
         }
 
         private CellView[,] _cells;
+        private CanvasGroup _cellsGroup;
         private Puzzle _puzzle;
         private PuzzleGrid _grid;
         private float _cellSize;
@@ -89,7 +90,29 @@ namespace LaserTrace.Presentation
                 for (int c = 0; c < n; c++)
                     _cells[r, c] = CellView.Create(this, cellsRoot, new Pos(r, c), grid[r, c], grid, _cellSize);
 
+            SetCellsDim(1f);
             Interactable = true;
+        }
+
+        /// <summary>Panel-open ripple: the cells grow in from the middle of the board, with a soft pop.</summary>
+        public void PlayIntro()
+        {
+            if (_cells == null || _grid == null || FeelSettings.ReducedEffects) return;
+            SoundPlayer.PlayPop();
+            float middle = (_grid.Size - 1) / 2f;
+            foreach (CellView cell in _cells)
+                cell.PlayIntro(Vector2.Distance(new Vector2(cell.Position.Col, cell.Position.Row), new Vector2(middle, middle)) * 0.035f);
+        }
+
+        private void SetCellsDim(float alpha)
+        {
+            if (cellsRoot == null) return;
+            if (_cellsGroup == null)
+            {
+                _cellsGroup = cellsRoot.GetComponent<CanvasGroup>();
+                if (_cellsGroup == null) _cellsGroup = cellsRoot.gameObject.AddComponent<CanvasGroup>();
+            }
+            _cellsGroup.alpha = alpha;
         }
 
         /// <summary>Highlights the cells the laser must reach (Route it).</summary>
@@ -116,8 +139,13 @@ namespace LaserTrace.Presentation
         public void SetSelection(IReadOnlyList<Pos> selection)
         {
             if (_cells == null) return;
-            foreach (CellView cell in _cells) cell.SetSelected(false);
-            for (int i = 0; i < selection.Count; i++) _cells[selection[i].Row, selection[i].Col].SetSelected(true);
+            foreach (CellView cell in _cells)
+            {
+                bool want = false;
+                for (int i = 0; i < selection.Count; i++)
+                    if (selection[i] == cell.Position) want = true;
+                cell.SetSelected(want);
+            }
         }
 
         public void SetHint(Pos? hint)
@@ -136,6 +164,7 @@ namespace LaserTrace.Presentation
 
         public void ClearLaser()
         {
+            _trailGlows.Clear();
             if (laserRoot != null) UiFactory.DestroyChildren(laserRoot);
         }
 
@@ -266,6 +295,18 @@ namespace LaserTrace.Presentation
 
         // ------------------------------------------------------------------ laser animation
 
+        /// <summary>Colour of the beam; the facility tints it with the wing's colour.</summary>
+        public Color BeamColor = Theme.Laser;
+
+        /// <summary>One straight run of beam: a soft glow, a bright core and a white-hot centre line, stretched between two points.</summary>
+        private sealed class Segment
+        {
+            public RectTransform Root;
+            public RectTransform Glow;
+            public RectTransform Core;
+            public RectTransform Hot;
+        }
+
         private sealed class Pellet
         {
             public RectTransform Root;
@@ -273,6 +314,9 @@ namespace LaserTrace.Presentation
             public Image Core;
             public Image Hot;
             public Vector2 Position;
+            public Segment Seg;
+            public Vector2 SegStart;
+            public Vector2 Dir;
         }
 
         private struct Hop
@@ -281,6 +325,8 @@ namespace LaserTrace.Presentation
             public Vector2 From;
             public Vector2 To;
         }
+
+        private readonly List<Image> _trailGlows = new List<Image>();
 
         /// <summary>
         /// Sends the laser pellet(s) through the puzzle, reacting at each object (pulse, rotate, sound), then marks the exits
@@ -304,12 +350,18 @@ namespace LaserTrace.Presentation
                 _cells[exit.Row, exit.Col].SetMark(targetSet.Contains(exit) ? CellMark.Exit : CellMark.Wrong);
         }
 
-        /// <summary>Animates any simulation on the board shown (the pellet hops cell to cell; loops are cut off after <see cref="MaxAnimatedTicks"/>).</summary>
+        /// <summary>
+        /// Charges, then animates any simulation on the board shown: a bright beam is laid behind the pellet as it hops from cell to
+        /// cell (so the finished path stays lit until the next shot or the board is rebuilt), loops are cut off after
+        /// <see cref="MaxAnimatedTicks"/>, and the run plays as a melody ending in a chord on the exit.
+        /// </summary>
         public IEnumerator AnimateLaser(SimulationResult sim)
         {
             Interactable = false;
             SoundPlayer.ResetSequence();
+            ClearLaser();
             IReadOnlyList<Beam> beams = sim.Beams;
+            if (beams.Count > 0 && beams[0].Steps.Count > 0) yield return Charge(beams[0].Steps[0].Position);
 
             // Which animation tick each step happens on. A child beam starts the tick after its parent split,
             // and a teleport arrival shares the tick of its departure.
@@ -377,22 +429,143 @@ namespace LaserTrace.Presentation
                     }
                 }
 
+                foreach (Hop hop in hops) BeginSegment(hop);
                 yield return Travel(hops, tickSeconds);
 
                 foreach (KeyValuePair<Pellet, Pos> snap in snaps)
                 {
                     SetPelletPosition(snap.Key, Center(snap.Value));
+                    snap.Key.Seg = null; // the beam reappears at the twin pad: start a fresh run there
                     StartCoroutine(Flash(snap.Value, new Color(1f, 1f, 1f, 0.9f), 0.9f));
                 }
                 foreach (BeamStep step in arrivals) React(step);
             }
 
-            // The pellets come to rest on the exits, then fade.
-            yield return new WaitForSeconds(0.15f);
+            // The beam reaches its exits: a chord, then the pellets fade and the finished path settles into a lasting glow.
+            if (sim.IsValid)
+            {
+                int rung = 0;
+                foreach (Pos exit in sim.Exits)
+                {
+                    if (rung++ >= 2) break;
+                    if (!_covers.ContainsKey(exit)) SoundPlayer.PlayArrival(exit, _grid.Size);
+                }
+            }
+            yield return new WaitForSeconds(0.1f);
+            StartCoroutine(SettleTrail(0.6f));
             yield return FadeOut(pellets, 0.3f);
+            SetCellsDim(1f);
         }
 
-        /// <summary>The pellet reached a cell: pulse objects, rotate things, make the note.</summary>
+        /// <summary>The charge-up before a shot: a whine, a glow gathering on the entry and the board dimming so the beam will pop.</summary>
+        private IEnumerator Charge(Pos entry)
+        {
+            SoundPlayer.PlayCharge();
+            if (FeelSettings.ReducedEffects) yield break;
+
+            RectTransform rt = UiFactory.Create("Charge", laserRoot);
+            UiFactory.Place(rt, new Vector2(0f, 1f), Center(entry), new Vector2(_cellSize * 1.7f, _cellSize * 1.7f));
+            Image image = UiFactory.AddImage(rt, new Color(BeamColor.r, BeamColor.g, BeamColor.b, 0f), ProceduralSprites.Glow);
+
+            const float seconds = 0.3f;
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                float f = t / seconds;
+                float e = f * f;
+                image.color = new Color(BeamColor.r, BeamColor.g, BeamColor.b, 0.95f * e);
+                rt.localScale = Vector3.one * Mathf.Lerp(0.25f, 1.1f, e);
+                SetCellsDim(Mathf.Lerp(1f, 0.78f, f));
+                yield return null;
+            }
+            SetCellsDim(0.78f);
+            Destroy(rt.gameObject);
+        }
+
+        private IEnumerator SettleTrail(float seconds)
+        {
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                float k = t / seconds;
+                float alpha = Mathf.Lerp(0.95f, 0.45f, k);
+                foreach (Image glow in _trailGlows)
+                {
+                    if (glow == null) continue;
+                    Color c = glow.color;
+                    glow.color = new Color(c.r, c.g, c.b, alpha);
+                }
+                yield return null;
+            }
+        }
+
+        // ---- the beam itself
+
+        private void BeginSegment(Hop hop)
+        {
+            Vector2 delta = hop.To - hop.From;
+            if (delta.sqrMagnitude < 0.0001f) return;
+            Vector2 dir = delta.normalized;
+            Pellet p = hop.Pellet;
+            if (p.Seg != null && Vector2.Dot(p.Dir, dir) > 0.99f) return; // straight on: keep extending the same run
+
+            if (p.Seg != null) AddJoint(hop.From);
+            p.Seg = NewSegment();
+            p.SegStart = hop.From;
+            p.Dir = dir;
+        }
+
+        private Segment NewSegment()
+        {
+            var seg = new Segment();
+            seg.Root = UiFactory.Create("Beam", laserRoot);
+            seg.Root.anchorMin = seg.Root.anchorMax = new Vector2(0f, 1f);
+            seg.Root.pivot = new Vector2(0.5f, 0.5f);
+            seg.Root.SetAsFirstSibling(); // under the pellet
+
+            Color core = Color.Lerp(BeamColor, Color.white, 0.2f);
+            seg.Glow = UiFactory.Create("Glow", seg.Root);
+            Image glow = UiFactory.AddImage(seg.Glow, new Color(BeamColor.r, BeamColor.g, BeamColor.b, 0.6f), ProceduralSprites.Glow);
+            _trailGlows.Add(glow);
+            seg.Core = UiFactory.Create("Core", seg.Root);
+            UiFactory.AddImage(seg.Core, core, ProceduralSprites.Square);
+            seg.Hot = UiFactory.Create("Hot", seg.Root);
+            UiFactory.AddImage(seg.Hot, new Color(1f, 0.96f, 0.88f, 0.95f), ProceduralSprites.Square);
+            foreach (RectTransform r in new[] { seg.Glow, seg.Core, seg.Hot })
+            {
+                r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
+                r.pivot = new Vector2(0.5f, 0.5f);
+                r.anchoredPosition = Vector2.zero;
+            }
+            return seg;
+        }
+
+        private void AddJoint(Vector2 at)
+        {
+            float size = _cellSize * 0.15f;
+            RectTransform rt = UiFactory.Create("Joint", laserRoot);
+            UiFactory.Place(rt, new Vector2(0f, 1f), at, new Vector2(size, size));
+            UiFactory.AddImage(rt, Color.Lerp(BeamColor, Color.white, 0.2f), ProceduralSprites.Dot);
+            rt.SetAsFirstSibling();
+        }
+
+        /// <summary>Stretches the pellet's current run from where it began to where the pellet is now.</summary>
+        private void UpdateSegment(Pellet p)
+        {
+            Segment s = p.Seg;
+            if (s == null || s.Root == null) return;
+            Vector2 d = p.Position - p.SegStart;
+            float length = Mathf.Max(0.01f, d.magnitude);
+            float thick = _cellSize * 0.09f;
+            s.Root.anchoredPosition = (p.SegStart + p.Position) * 0.5f;
+            s.Root.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
+            s.Root.sizeDelta = new Vector2(length, thick);
+            s.Glow.sizeDelta = new Vector2(length + _cellSize * 0.28f, _cellSize * 0.46f);
+            s.Core.sizeDelta = new Vector2(length + thick, thick);
+            s.Hot.sizeDelta = new Vector2(length + thick * 0.6f, thick * 0.38f);
+        }
+
+        // ---- reactions
+
+        /// <summary>The pellet reached a cell: pulse objects, turn things over, make the note.</summary>
         private void React(BeamStep step)
         {
             if (step.Event == StepEvent.Entry) return;
@@ -402,18 +575,16 @@ namespace LaserTrace.Presentation
             if (step.CellType.IsPlaceableObject())
             {
                 cell.Pulse();
-                SoundPlayer.PlayHit(step.Position);
+                SoundPlayer.PlayStep(step.Position, _grid.Size, step.CellType, step.Outgoing);
             }
 
             switch (step.Event)
             {
                 case StepEvent.RotatorTriggered:
-                    foreach (CellView other in _cells)
-                        if (other.IsRotatable) other.RotateClockwise();
+                    StartCoroutine(RotateRipple(step.Position, true));
                     break;
                 case StepEvent.CounterRotatorTriggered:
-                    foreach (CellView other in _cells)
-                        if (other.IsRotatable) other.RotateCounterClockwise();
+                    StartCoroutine(RotateRipple(step.Position, false));
                     break;
                 case StepEvent.TeleportDeparture:
                 case StepEvent.TeleportArrival:
@@ -423,6 +594,31 @@ namespace LaserTrace.Presentation
 
             // Activated bumpers switch on the first time any beam touches them, whichever way the beam turns.
             if (step.CellType == CellType.ActivatedBumper) cell.SetActivated(true);
+        }
+
+        /// <summary>
+        /// A rotator turning the whole board: a ring pulses out from the button and every piece flips in turn, nearest first,
+        /// with a ratchet of clicks. (With reduced effects they all flip at once.)
+        /// </summary>
+        private IEnumerator RotateRipple(Pos origin, bool clockwise)
+        {
+            SoundPlayer.PlayRatchet();
+            bool reduced = FeelSettings.ReducedEffects;
+            if (!reduced) StartCoroutine(Flash(origin, clockwise ? Theme.Green : Theme.Orange, 3.4f));
+
+            var targets = new List<CellView>();
+            foreach (CellView other in _cells)
+                if (other.IsRotatable) targets.Add(other);
+            var from = new Vector2(origin.Col, origin.Row);
+            targets.Sort((a, b) => Vector2.Distance(new Vector2(a.Position.Col, a.Position.Row), from)
+                .CompareTo(Vector2.Distance(new Vector2(b.Position.Col, b.Position.Row), from)));
+
+            for (int i = 0; i < targets.Count; i++)
+            {
+                if (clockwise) targets[i].RotateClockwise();
+                else targets[i].RotateCounterClockwise();
+                if (!reduced && i % 2 == 1) yield return new WaitForSeconds(0.018f);
+            }
         }
 
         private Vector2 Center(Pos p)
@@ -439,14 +635,14 @@ namespace LaserTrace.Presentation
 
             var pellet = new Pellet { Root = root };
 
-            // Saturated red so it stands out on both the green edge tiles and the purple floor; a white-hot centre keeps it bright.
+            // A bright head riding the front of the beam; a white-hot centre keeps it bright against any floor colour.
             RectTransform glow = UiFactory.Place(UiFactory.Create("Glow", root), new Vector2(0.5f, 0.5f), Vector2.zero,
                 new Vector2(_cellSize * 0.72f, _cellSize * 0.72f));
-            pellet.Glow = UiFactory.AddImage(glow, new Color(Theme.Laser.r, Theme.Laser.g, Theme.Laser.b, GlowAlpha), ProceduralSprites.Glow);
+            pellet.Glow = UiFactory.AddImage(glow, new Color(BeamColor.r, BeamColor.g, BeamColor.b, GlowAlpha), ProceduralSprites.Glow);
 
             RectTransform core = UiFactory.Place(UiFactory.Create("Core", root), new Vector2(0.5f, 0.5f), Vector2.zero,
-                new Vector2(_cellSize * 0.30f, _cellSize * 0.30f));
-            pellet.Core = UiFactory.AddImage(core, new Color(1f, 0.22f, 0.15f, 1f), ProceduralSprites.Dot);
+                new Vector2(_cellSize * 0.26f, _cellSize * 0.26f));
+            pellet.Core = UiFactory.AddImage(core, Color.Lerp(BeamColor, Color.white, 0.15f), ProceduralSprites.Dot);
 
             RectTransform hot = UiFactory.Place(UiFactory.Create("Hot", root), new Vector2(0.5f, 0.5f), Vector2.zero,
                 new Vector2(_cellSize * 0.13f, _cellSize * 0.13f));
@@ -462,7 +658,7 @@ namespace LaserTrace.Presentation
             pellet.Root.anchoredPosition = position;
         }
 
-        private static IEnumerator Travel(List<Hop> hops, float seconds)
+        private IEnumerator Travel(List<Hop> hops, float seconds)
         {
             if (hops.Count == 0)
             {
@@ -473,10 +669,19 @@ namespace LaserTrace.Presentation
             for (float t = 0f; t < seconds; t += Time.deltaTime)
             {
                 float f = Mathf.Clamp01(t / seconds);
-                foreach (Hop hop in hops) SetPelletPosition(hop.Pellet, Vector2.Lerp(hop.From, hop.To, f));
+                f = Mathf.Lerp(f, Mathf.SmoothStep(0f, 1f, f), 0.3f); // a little ease per hop gives the run a pulse
+                foreach (Hop hop in hops)
+                {
+                    SetPelletPosition(hop.Pellet, Vector2.Lerp(hop.From, hop.To, f));
+                    UpdateSegment(hop.Pellet);
+                }
                 yield return null;
             }
-            foreach (Hop hop in hops) SetPelletPosition(hop.Pellet, hop.To);
+            foreach (Hop hop in hops)
+            {
+                SetPelletPosition(hop.Pellet, hop.To);
+                UpdateSegment(hop.Pellet);
+            }
         }
 
         private static IEnumerator FadeOut(Pellet[] pellets, float seconds)
@@ -502,7 +707,7 @@ namespace LaserTrace.Presentation
             p.Hot.color = new Color(hot.r, hot.g, hot.b, alpha);
         }
 
-        /// <summary>A short burst of light on a cell (teleporters); removes itself.</summary>
+        /// <summary>A short burst of light on a cell (teleporters, rotator rings); removes itself.</summary>
         private IEnumerator Flash(Pos at, Color color, float sizeInCells)
         {
             RectTransform rt = UiFactory.Create("Flash", laserRoot);
@@ -519,7 +724,6 @@ namespace LaserTrace.Presentation
             }
             Destroy(rt.gameObject);
         }
-
         private void MarkAnswer(AnswerResult answer)
         {
             for (int i = 0; i < answer.Exits.Count; i++)

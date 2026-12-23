@@ -180,8 +180,57 @@ namespace LaserTrace.Presentation
 
         public void SetSelected(bool selected)
         {
+            bool changed = selected != _selected;
             _selected = selected;
             RefreshFrame();
+            if (!changed || !isActiveAndEnabled) return;
+
+            // Crisp feedback on the player's own choice: a tick, and a small pop of the frame (no pop with reduced effects).
+            SoundPlayer.PlayTick(selected);
+            if (selected && !FeelSettings.ReducedEffects)
+            {
+                if (_pop != null) StopCoroutine(_pop);
+                _pop = StartCoroutine(PopRoutine());
+            }
+        }
+
+        private Coroutine _pop;
+
+        private IEnumerator PopRoutine()
+        {
+            RectTransform rt = _frame.rectTransform;
+            const float seconds = 0.14f;
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                float f = t / seconds;
+                rt.localScale = Vector3.one * Mathf.Lerp(1.28f, 1f, 1f - (1f - f) * (1f - f));
+                yield return null;
+            }
+            rt.localScale = Vector3.one;
+            _pop = null;
+        }
+
+        /// <summary>Grows the cell in from nothing after <paramref name="delay"/> seconds (the panel-open ripple).</summary>
+        public void PlayIntro(float delay)
+        {
+            if (!isActiveAndEnabled) return;
+            transform.localScale = Vector3.zero;
+            StartCoroutine(IntroRoutine(delay));
+        }
+
+        private IEnumerator IntroRoutine(float delay)
+        {
+            for (float t = 0f; t < delay; t += Time.unscaledDeltaTime) yield return null;
+            const float seconds = 0.22f;
+            for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+            {
+                float f = t / seconds;
+                // ease-out-back: overshoots slightly, then settles
+                float s = 1f + 2.2f * Mathf.Pow(f - 1f, 3f) + 1.2f * Mathf.Pow(f - 1f, 2f);
+                transform.localScale = Vector3.one * Mathf.Max(0f, s);
+                yield return null;
+            }
+            transform.localScale = Vector3.one;
         }
 
         public void SetHint(bool hint)

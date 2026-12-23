@@ -118,6 +118,7 @@ namespace LaserTrace.Presentation
             var outline = board != null ? board.GetComponent<Outline>() : null;
             if (outline != null) outline.effectColor = new Color(_wingTint.r, _wingTint.g, _wingTint.b, 0.45f);
             BuildHeader(panel);
+            if (board != null) board.BeamColor = Color.Lerp(Theme.Laser, _wingTint, 0.35f);
 
             StoryPanelSpec spec = panel.puzzle != null ? panel.puzzle.ToSpec() : null;
             StoryPanelValidation validation = spec != null ? spec.Validate() : null;
@@ -140,6 +141,7 @@ namespace LaserTrace.Presentation
                 _route = new RouteRound(spec.CreateRoute());
                 ShowRouteBoard();
             }
+            board.PlayIntro();
             if (confirmIcon != null) confirmIcon.sprite = _route != null ? ProceduralSprites.IconPlay : ProceduralSprites.IconCheck;
             if (clearIcon != null) clearIcon.sprite = ProceduralSprites.RotatorCounter;
             RefreshControls();
@@ -301,7 +303,7 @@ namespace LaserTrace.Presentation
 
             ShowFeedback(ProceduralSprites.IconCross, Theme.Red, true);
             SoundPlayer.PlayAnswer(false);
-            yield return new WaitForSeconds(1.2f);
+            yield return WaitForTapOrSeconds(0.8f, 0.25f);
             HideFeedback();
             StartPredict();
             _busy = false;
@@ -319,7 +321,7 @@ namespace LaserTrace.Presentation
 
             ShowFeedback(ProceduralSprites.IconCross, shot.IsValid ? Theme.Orange : Theme.Red, true);
             SoundPlayer.PlayAnswer(false);
-            yield return new WaitForSeconds(1.0f);
+            yield return WaitForTapOrSeconds(0.8f, 0.25f);
             HideFeedback();
             ShowRouteBoard();
             _busy = false;
@@ -334,7 +336,8 @@ namespace LaserTrace.Presentation
             ResultWasReplay = panel.IsSolved;
             ResultChoice = _route != null ? _route.ChosenTarget : -1;
             ResultEffort = _route != null ? _route.Moves : _attempts;
-            yield return new WaitForSeconds(0.9f);
+            // Hold the payoff: the finished beam stays lit so the player can admire the path they made. Any click or key moves on.
+            yield return WaitForTapOrSeconds(2.2f, 0.6f);
             _busy = false;
             Action<StoryPanel> solved = _onSolved;
             _onSolved = null;
@@ -374,6 +377,24 @@ namespace LaserTrace.Presentation
                 yield return null;
             }
             rt.localScale = Vector3.one;
+        }
+
+        /// <summary>Waits <paramref name="seconds"/>, or until the player clicks or presses a key (ignored for the first <paramref name="minimum"/> seconds).</summary>
+        private static IEnumerator WaitForTapOrSeconds(float seconds, float minimum)
+        {
+            for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+            {
+                if (t > minimum && AnyPress()) yield break;
+                yield return null;
+            }
+        }
+
+        private static bool AnyPress()
+        {
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            return (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame))
+                || (keyboard != null && keyboard.anyKey.wasPressedThisFrame);
         }
 
         private IEnumerator DelayedHint()

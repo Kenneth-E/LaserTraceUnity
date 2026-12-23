@@ -1125,6 +1125,7 @@ namespace LaserTrace.EditorTools
             BuildAnnexWing(env.transform, puzzleAssets, m2, setM1, floorSprite, wallSpriteN, wallSpriteS, wallSpriteW, wallSpriteE, doorSprite, kioskSprite, cableSprite, white);
             // Panels you placed with Panel Studio (LaserTrace > Panel Studio)
             AddCustomPanels(env.transform, kioskSprite, white);
+            FacilityDecor.Apply(env.transform, cam); // visual polish: wall shadows, corner caps, floor decals, vignette (DesignNotes/overworld_visuals.md)
 
             // Player
             StoryPlayer player = MakeStoryPlayer(spawn.transform.position, playerSprite, white);

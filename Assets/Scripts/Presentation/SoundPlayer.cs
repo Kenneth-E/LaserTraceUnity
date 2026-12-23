@@ -6,17 +6,22 @@ using UnityEngine;
 namespace LaserTrace.Presentation
 {
     /// <summary>
-    /// Sound effects, ported from the original app: each object the laser touches plays the next synth note in an
-    /// ascending run (reset for every answer), and answers get a high (correct) or low (incorrect) note.
-    /// Sound can be switched off; the choice is saved in PlayerPrefs.
+    /// Sound effects. The laser run is a melody: each object the beam touches plays a note on a pentatonic scale chosen by where
+    /// it is on the board (higher up the board = higher note, so a beam climbing the board climbs in pitch) and coloured by the
+    /// kind of piece (mirrors are plain, teleporters ring an octave up, rotators clunk, sleepers wake with a blip). The beam
+    /// arriving at an exit rings a chord, and solving or failing has its own flourish. Everything else (clicks, ticks, charge-up,
+    /// thunks) is synthesised by <see cref="ProceduralAudio"/>. Sound can be switched off; the choice is saved in PlayerPrefs.
     /// </summary>
     public static class SoundPlayer
     {
         public const float Volume = 0.5f;
         private const string PrefKey = "laserTrace.soundEnabled";
-        private const int Voices = 8;
+        private const int Voices = 16;
         /// <summary>The same cell will not make a sound twice within this many seconds.</summary>
         private const float RepeatGuardSeconds = 0.5f;
+
+        /// <summary>Semitones of a major pentatonic scale: any two notes sound good together.</summary>
+        private static readonly int[] Pentatonic = { 0, 2, 4, 7, 9 };
 
         private static bool? _enabled;
         private static GameObject _host;
@@ -76,6 +81,83 @@ namespace LaserTrace.Presentation
             LastPlayed.Clear();
         }
 
+        // ------------------------------------------------------------------ the melody
+
+        /// <summary>Semitones above the lowest note for a degree of the pentatonic scale (degrees may go up or down by octaves).</summary>
+        public static int SemitonesForDegree(int degree)
+        {
+            int octave = Mathf.FloorToInt(degree / 5f);
+            int index = ((degree % 5) + 5) % 5;
+            return Pentatonic[index] + 12 * octave;
+        }
+
+        /// <summary>Plays one note of the pentatonic scale (pitch-shifting the lowest synth note), optionally after a delay.</summary>
+        public static void PlayDegree(int degree, float volume = Volume, float delay = 0f, int extraSemitones = 0)
+        {
+            GameAssets assets = GameAssets.Instance;
+            if (!Enabled || assets == null || assets.synthNotes == null || assets.synthNotes.Length == 0) return;
+            float semitones = SemitonesForDegree(degree) + extraSemitones;
+            float pitch = Mathf.Clamp(Mathf.Pow(2f, semitones / 12f), 0.5f, 4f);
+            Play(assets.synthNotes[0], volume, pitch, delay);
+        }
+
+        /// <summary>A chord (root, then two scale steps up, then four) at the given scale degree.</summary>
+        public static void PlayChord(int degree, float volume = 0.34f, float delay = 0f)
+        {
+            PlayDegree(degree, volume, delay);
+            PlayDegree(degree + 2, volume, delay);
+            PlayDegree(degree + 4, volume, delay);
+        }
+
+        /// <summary>
+        /// The beam touched a piece: play its note. Pitch follows the row (top of the board is high) and the beam's heading
+        /// (climbing nudges it up), the voice follows the piece.
+        /// </summary>
+        public static void PlayStep(Pos cell, int boardSize, CellType type, Direction outgoing)
+        {
+            if (!Enabled) return;
+            float last;
+            if (LastPlayed.TryGetValue(cell, out last) && Time.unscaledTime - last < RepeatGuardSeconds) return;
+            LastPlayed[cell] = Time.unscaledTime;
+
+            int degree = Mathf.Max(0, boardSize - 1 - cell.Row);
+            if (outgoing == Direction.Up) degree += 1;
+            _noteIndex++;
+
+            switch (type)
+            {
+                case CellType.Teleporter:
+                    PlayDegree(degree, 0.34f, 0f, 12);
+                    break;
+                case CellType.RotatorButton:
+                case CellType.CounterRotatorButton:
+                    Play(ProceduralAudio.Clunk, 0.55f, 1f, 0f);
+                    PlayDegree(0, 0.35f);
+                    break;
+                case CellType.ActivatedBumper:
+                    PlayDegree(degree + 2, 0.32f, 0f, 0);
+                    break;
+                case CellType.Tunnel:
+                    PlayDegree(degree - 2, 0.3f);
+                    break;
+                case CellType.Splitter:
+                    PlayDegree(degree, 0.4f);
+                    PlayDegree(degree + 2, 0.4f);
+                    break;
+                default:
+                    PlayDegree(degree, Volume);
+                    break;
+            }
+        }
+
+        /// <summary>The beam reached an exit: ring a chord on the exit's row.</summary>
+        public static void PlayArrival(Pos exit, int boardSize)
+        {
+            PlayChord(Mathf.Max(0, boardSize - 1 - exit.Row));
+        }
+
+        // ------------------------------------------------------------------ original API (kept)
+
         /// <summary>The laser touched an object at <paramref name="cell"/>: play the next note of the run.</summary>
         public static void PlayHit(Pos cell)
         {
@@ -91,12 +173,18 @@ namespace LaserTrace.Presentation
             Play(clip);
         }
 
-        /// <summary>High note for a correct answer, low note for a wrong one (the original reused its top and bottom synth notes).</summary>
+        /// <summary>A bright rising flourish for a correct answer; a soft falling pair and a thud for a wrong one.</summary>
         public static void PlayAnswer(bool correct)
         {
-            GameAssets assets = GameAssets.Instance;
-            if (!Enabled || assets == null || assets.synthNotes == null || assets.synthNotes.Length == 0) return;
-            Play(correct ? assets.synthNotes[assets.synthNotes.Length - 1] : assets.synthNotes[0]);
+            if (!Enabled) return;
+            if (correct)
+            {
+                PlayFanfare();
+                return;
+            }
+            Play(ProceduralAudio.Thud, 0.6f, 1f, 0f);
+            PlayDegree(3, 0.38f, 0f, -12);
+            PlayDegree(1, 0.38f, 0.11f, -12);
         }
 
         /// <summary>A soft click for tapping a piece in Route it (the low notes, cycling).</summary>
@@ -108,14 +196,30 @@ namespace LaserTrace.Presentation
             Play(assets.synthNotes[_tapIndex], 0.3f);
         }
 
-        /// <summary>A rising three-note flourish (streak milestones, solving a route).</summary>
+        /// <summary>A rising arpeggio that lands on a chord (solving a panel, streak milestones).</summary>
         public static void PlayFanfare()
         {
-            GameAssets assets = GameAssets.Instance;
-            if (!Enabled || assets == null || assets.synthNotes == null || assets.synthNotes.Length < 13) return;
-            Play(assets.synthNotes[4], Volume);
-            Play(assets.synthNotes[7], Volume);
-            Play(assets.synthNotes[12], Volume);
+            if (!Enabled) return;
+            int[] steps = { 2, 4, 6, 9 };
+            for (int i = 0; i < steps.Length; i++) PlayDegree(steps[i], 0.42f, i * 0.075f);
+            PlayChord(7, 0.4f, 0.32f);
+        }
+
+        // ------------------------------------------------------------------ tactile sounds
+
+        public static void PlayClick() { PlayClip(ProceduralAudio.Click, 0.45f); }
+        public static void PlayTick(bool on) { PlayClip(on ? ProceduralAudio.TickOn : ProceduralAudio.TickOff, 0.5f); }
+        public static void PlayPop() { PlayClip(ProceduralAudio.Pop, 0.4f); }
+        public static void PlayCharge() { PlayClip(ProceduralAudio.Charge, 0.45f); }
+        public static void PlayRatchet() { PlayClip(ProceduralAudio.Ratchet, 0.5f); }
+        public static void PlayClunk() { PlayClip(ProceduralAudio.Clunk, 0.6f); }
+        public static void PlayThunk() { PlayClip(ProceduralAudio.Thunk, 0.7f); }
+        public static void PlayWhoosh() { PlayClip(ProceduralAudio.Whoosh, 0.5f); }
+
+        private static void PlayClip(AudioClip clip, float volume)
+        {
+            if (!Enabled) return;
+            Play(clip, volume, 1f, 0f);
         }
 
         public static void StopAll()
@@ -127,18 +231,25 @@ namespace LaserTrace.Presentation
 
         private static void Play(AudioClip clip)
         {
-            Play(clip, Volume);
+            Play(clip, Volume, 1f, 0f);
         }
 
         private static void Play(AudioClip clip, float volume)
+        {
+            Play(clip, volume, 1f, 0f);
+        }
+
+        private static void Play(AudioClip clip, float volume, float pitch, float delay)
         {
             if (clip == null) return;
             EnsureVoices();
             AudioSource voice = _voices[_nextVoice];
             _nextVoice = (_nextVoice + 1) % _voices.Length;
             voice.volume = volume;
+            voice.pitch = pitch;
             voice.clip = clip;
-            voice.Play();
+            if (delay > 0f) voice.PlayDelayed(delay);
+            else voice.Play();
             PlayCount++;
         }
 

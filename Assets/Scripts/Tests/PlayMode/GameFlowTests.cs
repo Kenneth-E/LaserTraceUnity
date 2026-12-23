@@ -285,7 +285,7 @@ namespace LaserTrace.Tests.PlayMode
 
                 int count = SoundPlayer.PlayCount;
                 SoundPlayer.PlayAnswer(true);
-                Assert.AreEqual(count + 1, SoundPlayer.PlayCount, "a sound plays while enabled");
+                Assert.Greater(SoundPlayer.PlayCount, count, "a sound plays while enabled (the answer flourish is several notes)");
 
                 Press("SoundButton");
                 Assert.IsFalse(SoundPlayer.Enabled);
@@ -311,7 +311,7 @@ namespace LaserTrace.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator Laser_IsAPelletThatLeavesNothingBehind()
+        public IEnumerator Laser_LeavesALastingBeam_ButNoStrayPelletsOrFlashes()
         {
             GameContext.StartCampaign(1);
             yield return LoadScene(SceneNames.Game);
@@ -342,10 +342,28 @@ namespace LaserTrace.Tests.PlayMode
                 yield return null;
             }
 
-            // One pellet per beam plus a few short-lived flashes - never a growing trail of beam segments.
-            Assert.LessOrEqual(most, 12, "laser objects alive at once");
-            yield return new WaitForSeconds(0.6f);
-            Assert.AreEqual(0, laser.childCount, "everything is cleaned up after the laser finishes");
+            // The beam is laid as straight runs (not one object per hop), so the count stays proportional to the path.
+            int totalSteps = 0;
+            foreach (Beam beam in puzzle.Solution.Beams) totalSteps += beam.Steps.Count;
+            Assert.LessOrEqual(most, 2 * totalSteps + 12, "laser objects alive at once");
+
+            // After the run the pellets and flashes are gone, but the finished beam stays lit so the player can admire the path...
+            yield return new WaitForSeconds(1.0f);
+            int pellets = 0, beamRuns = 0, flashes = 0;
+            foreach (Transform child in laser)
+            {
+                if (child.name == "Pellet") pellets++;
+                else if (child.name == "Beam") beamRuns++;
+                else if (child.name == "Flash" || child.name == "Charge") flashes++;
+            }
+            Assert.AreEqual(0, pellets, "pellets fade away");
+            Assert.AreEqual(0, flashes, "flashes clean themselves up");
+            Assert.Greater(beamRuns, 0, "the finished beam stays lit");
+
+            // ...until the board is rebuilt.
+            board.Show(puzzle);
+            yield return null;
+            Assert.AreEqual(0, laser.childCount, "rebuilding the board clears the beam");
         }
 
         [UnityTest]
