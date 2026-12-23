@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8055a93bdcc97ff42be1165b2a98b848, type: 3}
+  m_Name: S85_Route_UShape_012
+  m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
+  kind: 1
+  note: '[Tier S | 85/100] Shape: UShape(270deg) 8x8 | Par: 6 (turn (1,3),(1,5),(2,4),(5,5)) -> Target: (2,3), (5,3) | Steps: 16 | Tags: DualTarget-Splitter, CCW-Rotator, Triangle, SelfCrossing, NonConvex-UShape, Rotated-270deg, InnerCourtyardEdge, UniqueOptimal'
+  rows:
+  - '. . . . E . . .'
+  - '. . . Tbl r Tbl . .'
+  - '. . . X \ S^ . .'
+  - '_ _ _ _ . . . .'
+  - '_ _ _ _ . . . .'
+  - '. . . X . \ . .'
+  - '. . . . . . . .'
+  - '. . . . . . . .'

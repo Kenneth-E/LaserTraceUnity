@@ -12,6 +12,8 @@ namespace LaserTrace.Presentation
     public sealed class StoryPlayer : MonoBehaviour
     {
         public float speed = 4.5f;
+        [Tooltip("Speed multiplier while sprinting (hold Shift, or the gamepad right trigger).")]
+        public float sprintMultiplier = 1.65f;
         [Tooltip("Turned to face the direction of travel.")]
         [SerializeField] private Transform visual;
 
@@ -22,6 +24,15 @@ namespace LaserTrace.Presentation
         private Vector2 _move;
         private Vector2 _lastPosition;
         private float _stuckTime;
+        private float _sprint;          // 0..1, eased so sprinting ramps up and down instead of snapping
+        private bool _sprintWanted;
+
+        /// <summary>Tests can force sprinting on or off instead of reading the keyboard (null = read the real input).</summary>
+        public bool? SprintOverride { get; set; }
+
+        /// <summary>True while the player is moving faster than walking speed.</summary>
+        public bool IsSprinting { get { return _sprint > 0.5f; } }
+
 
         /// <summary>When true the player ignores input and stands still (panel open, paused).</summary>
         public bool Frozen { get; set; }
@@ -92,6 +103,9 @@ namespace LaserTrace.Presentation
                 }
             }
 
+            _sprintWanted = SprintOverride ?? ReadSprint();
+            _sprint = Mathf.MoveTowards(_sprint, _sprintWanted && _move.sqrMagnitude > 0.01f ? 1f : 0f, Time.unscaledDeltaTime * 6f);
+
             if (InteractPressed()) _world.TryInteract();
 
             if (_move.sqrMagnitude > 0.01f && visual != null)
@@ -103,7 +117,7 @@ namespace LaserTrace.Presentation
 
         private void FixedUpdate()
         {
-            _body.linearVelocity = _move * speed;
+            _body.linearVelocity = _move * speed * Mathf.Lerp(1f, sprintMultiplier, _sprint);
 
             // Give up on click-to-move when walking into a wall.
             if (_target.HasValue)
@@ -118,6 +132,14 @@ namespace LaserTrace.Presentation
                 }
             }
             _lastPosition = _body.position;
+        }
+
+        private static bool ReadSprint()
+        {
+            Keyboard k = Keyboard.current;
+            if (k != null && (k.leftShiftKey.isPressed || k.rightShiftKey.isPressed)) return true;
+            Gamepad g = Gamepad.current;
+            return g != null && (g.rightTrigger.ReadValue() > 0.3f || g.leftStickButton.isPressed);
         }
 
         private static Vector2 ReadDirection()

@@ -13,12 +13,10 @@ MonoBehaviour:
   m_Name: B1
   m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
   kind: 2
-  note: Branch ramp 1/4 'North Door or East Door' (idea BN1). Exit 0 (0,1) opens
-    the NORTH vault chamber and shuts the south one; exit 1 (2,4) opens the SOUTH
-    chamber. One tap each; replay to switch.
+  note: 'Branch ramp 1/4 (idea BN1, redrawn so the exits face their doors). The right-edge exit (1,4) opens the EAST vault chamber and shuts the south one; the bottom-edge exit (4,1) opens the SOUTH chamber. One tap each; replay to switch.'
   rows:
-  - . X E . .
+  - . . E . .
+  - . \ / . X
   - . . . . .
-  - . / / . X
   - . . . . .
-  - . . . . .
+  - . X . . .

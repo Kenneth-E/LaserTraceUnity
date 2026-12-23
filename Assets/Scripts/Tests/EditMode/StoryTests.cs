@@ -316,10 +316,10 @@ namespace LaserTrace.Tests
 
             // Branch ramp (ideas BN1, BN2): exits in reading order, one tap each.
             StoryPanelValidation b1 = check("B1");
-            CollectionAssert.AreEqual(new[] { new Pos(0, 1), new Pos(2, 4) }, b1.Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(1, 4), new Pos(4, 1) }, b1.Exits);   // right edge (east door), bottom edge (south door)
             Assert.AreEqual(1, b1.Par);
             StoryPanelValidation b2 = check("B2");
-            CollectionAssert.AreEqual(new[] { new Pos(5, 1), new Pos(5, 4) }, b2.Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(1, 5), new Pos(4, 5) }, b2.Exits);   // upper right (Relay door above), lower right (Clockwork door below)
             Assert.AreEqual(1, b2.Par);
 
             // Annex wing: Sleepers (AS1-AS4), One-Way Glass (DW1-DW5), Echoes (EC1-EC5), Cog and Wedge (CR1-CR4), Mirror Garden (MG1-MG4).
@@ -350,7 +350,7 @@ namespace LaserTrace.Tests
 
             // The Hub's branch panel: three exits in reading order, cheapest answer is one tap.
             StoryPanelValidation h1 = check("H1");
-            CollectionAssert.AreEqual(new[] { new Pos(2, 5), new Pos(4, 0), new Pos(4, 5) }, h1.Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(2, 5), new Pos(4, 0), new Pos(5, 3) }, h1.Exits);   // east (right edge), west (left edge), vault (bottom edge)
             Assert.AreEqual(1, h1.Par);
         }
     }

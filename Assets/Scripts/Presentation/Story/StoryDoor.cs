@@ -68,6 +68,8 @@ namespace LaserTrace.Presentation
         private IEnumerator MoveRoutine(bool open)
         {
             const float seconds = 0.7f;
+            if (open) { SoundPlayer.PlayThunk(); SoundPlayer.PlayWhoosh(); }
+            else SoundPlayer.PlayClunk();
             // Closing blocks the way straight away; opening only frees it once the slab has lifted.
             if (!open && blocker != null) blocker.enabled = true;
             float from = open ? 1f : 0.12f;

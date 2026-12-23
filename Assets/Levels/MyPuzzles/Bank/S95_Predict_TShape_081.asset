@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8055a93bdcc97ff42be1165b2a98b848, type: 3}
+  m_Name: S95_Predict_TShape_081
+  m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
+  kind: 0
+  note: '[Tier S | 95/100] Shape: TShape(90deg) 9x9 | Predict Exits: (0,6), (4,8) | Steps: 26 (Revisited: 9) | Tags: Splitter, DualRotator-CW+CCW, SleeperPass, Triangle, SelfCrossing, NonConvex-TShape, Rotated-90deg, InnerCourtyardEdge'
+  rows:
+  - '_ _ _ _ _ . . . .'
+  - '_ _ _ _ _ . R R .'
+  - '. . . E . . . . .'
+  - '. . . . R . r . .'
+  - '. . / S^ . . . a\ .'
+  - '. Tbl Tbl . . r Ttr . .'
+  - '. . . . . a\ . . .'
+  - '_ _ _ _ _ . . . .'
+  - '_ _ _ _ _ . . . .'

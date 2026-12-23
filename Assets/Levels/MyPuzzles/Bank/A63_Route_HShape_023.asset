@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8055a93bdcc97ff42be1165b2a98b848, type: 3}
+  m_Name: A63_Route_HShape_023
+  m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
+  kind: 1
+  note: '[Tier A | 63/100] Shape: HShape(90deg) 7x7 | Par: 4 (turn (5,1),(5,4)) -> Target: (4,1), (6,4) | Steps: 10 | Tags: DualTarget-Splitter, DualRotator-CW+CCW, SleeperPass, Triangle, NonConvex-HShape, Rotated-90deg, InnerCourtyardEdge, UniqueOptimal'
+  rows:
+  - '. . . E . . .'
+  - '. r . r . . .'
+  - '. . . . . . .'
+  - '_ _ . a\ . _ _'
+  - '. X . R . . .'
+  - '. Ttl . S^ / . .'
+  - '. . . . X . .'
