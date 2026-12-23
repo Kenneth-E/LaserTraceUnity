@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8055a93bdcc97ff42be1165b2a98b848, type: 3}
+  m_Name: S92_Route_TShape_042
+  m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
+  kind: 1
+  note: '[Tier S | 92/100] Shape: TShape(270deg) 8x8 | Par: 6 (turn (3,1),(3,2),(3,3)) -> Target: (6,3) | Steps: 26 | Tags: CW-Rotator, SleeperWakeup, Teleporter, Triangle, SelfCrossing, NonConvex-TShape, Rotated-270deg, InnerCourtyardEdge'
+  rows:
+  - '. . . . _ _ _ _'
+  - '. t1 . . _ _ _ _'
+  - '. R a\ . . . . .'
+  - '. Ttr Dbl a\ . . . E'
+  - '. . . . R . . .'
+  - '. . . . . . . .'
+  - '. t1 . X _ _ _ _'
+  - '. . . . _ _ _ _'

@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8055a93bdcc97ff42be1165b2a98b848, type: 3}
+  m_Name: A68_Branch_TShape_038
+  m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
+  kind: 2
+  note: '[Tier A | 68/100] Shape: TShape(180deg) 8x8 | Branch MinPar: 3 | Branches: (0,3)@4t, (0,4)@6t, (1,2)@3t, (7,1)@7t | Steps: 19 | Tags: Teleporter, Directional, Triangle, SelfCrossing, NonConvex-TShape, Rotated-180deg, InnerCourtyardEdge, 4-WayBranch'
+  rows:
+  - '_ _ . X X . _ _'
+  - '_ _ X Dtr / . _ _'
+  - '_ _ . t1 . . _ _'
+  - '_ _ . . . . _ _'
+  - '. . t1 . . Tbr . .'
+  - '. . Ttl . t2 . . .'
+  - '. t2 . . . . . E'
+  - '. X . . . . . .'

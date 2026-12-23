@@ -18,6 +18,8 @@ namespace LaserTrace.Presentation
         [SerializeField] private Button hiddenButton;
         [SerializeField] private Button challengeButton;
         [SerializeField] private Button quitButton;
+        [Tooltip("Opens Panel Studio, the level editor. It is an editor window, so the button only appears when playing inside the Unity Editor.")]
+        [SerializeField] private Button levelEditorButton;
         [SerializeField] private Button unlockAllButton;
         [SerializeField] private Text unlockAllLabel;
         [SerializeField] private Button soundButton;
@@ -58,6 +60,7 @@ namespace LaserTrace.Presentation
             UiFactory.SetOnClick(hiddenButton, () => ShowLevelSelect(SelectKind.Hidden, FirstOpenHiddenSet()));
             UiFactory.SetOnClick(challengeButton, StartChallenge);
             UiFactory.SetOnClick(quitButton, Quit);
+            ConfigureLevelEditorButton();
             UiFactory.SetOnClick(unlockAllButton, ToggleUnlockAll);
             UiFactory.SetOnClick(soundButton, SoundPlayer.Toggle);
             SoundPlayer.Changed += RefreshSoundLabel;
@@ -143,6 +146,20 @@ namespace LaserTrace.Presentation
         {
             GameContext.StartChallenge();
             SceneManager.LoadScene(SceneNames.Game);
+        }
+
+        /// <summary>
+        /// The level editor (Panel Studio) is a Unity Editor window, so the shortcut only exists while playing in the editor;
+        /// in a built game the button is hidden.
+        /// </summary>
+        private void ConfigureLevelEditorButton()
+        {
+            if (levelEditorButton == null) return;
+#if UNITY_EDITOR
+            UiFactory.SetOnClick(levelEditorButton, () => UnityEditor.EditorApplication.ExecuteMenuItem("LaserTrace/Panel Studio"));
+#else
+            levelEditorButton.gameObject.SetActive(false);
+#endif
         }
 
         private static void Quit()

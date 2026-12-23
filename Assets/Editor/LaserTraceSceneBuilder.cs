@@ -226,6 +226,11 @@ namespace LaserTrace.EditorTools
             Button challenge = UiFactory.MakeButton(main, "ChallengeButton", "CHALLENGE", font, 36, Theme.ButtonGreen, Center, new Vector2(-165f, -105f), new Vector2(300f, 75f), out l2);
             Button hidden = UiFactory.MakeButton(main, "HiddenButton", "DEDUCE IT", font, 36, new Color(0.30f, 0.25f, 0.62f, 1f), Center, new Vector2(165f, -105f), new Vector2(300f, 75f), out lh);
             Button quit = UiFactory.MakeButton(main, "QuitButton", "QUIT", font, 38, Theme.ButtonRed, Center, new Vector2(0f, -195f), new Vector2(630f, 75f), out l3);
+            // Dev shortcut: opens the Panel Studio level editor (only shown when playing inside the Unity Editor)
+            Text lEditor;
+            Button levelEditor = UiFactory.MakeButton(main, "LevelEditorButton", "LEVEL EDITOR", font, 28, new Color(0.35f, 0.22f, 0.65f, 1f),
+                new Vector2(1f, 1f), new Vector2(-40f, -40f), new Vector2(340f, 64f), out lEditor);
+            ((RectTransform)levelEditor.transform).pivot = new Vector2(1f, 1f);
             Text best = UiFactory.Label(main, "ChallengeBest", "", 28, Theme.Cyan, font, Center, new Vector2(0f, -275f), new Vector2(1400f, 40f));
             Button unlock = UiFactory.MakeButton(main, "UnlockAllButton", "UNLOCK ALL LEVELS: OFF", font, 26, Theme.ButtonGrey,
                 new Vector2(0f, 0f), new Vector2(40f, 40f), new Vector2(520f, 64f), out l4);
@@ -261,6 +266,7 @@ namespace LaserTrace.EditorTools
             Wire(menu, "hiddenButton", hidden);
             Wire(menu, "levelSelectTitle", selectTitle);
             Wire(menu, "quitButton", quit);
+            Wire(menu, "levelEditorButton", levelEditor);
             Wire(menu, "unlockAllButton", unlock);
             Wire(menu, "unlockAllLabel", l4);
             Wire(menu, "soundButton", sound);
@@ -1044,17 +1050,17 @@ namespace LaserTrace.EditorTools
             StoryDoor dVault = MakeDoor(env.transform, "Door_Vault", new Vector2(5.25f, -9.25f), new Vector2(0.6f, 3f), null, doorSprite);
             dVault.requiresChoices = new[] { new StoryChoice { panel = h1, exit = 2 } };
 
-            // Vault II doors: B1 exit 0 opens the north chamber, exit 1 the south one
+            // Vault II doors: B1's right-edge exit (0) opens the east chamber, its bottom-edge exit (1) the south one
             StoryDoor dVaultN = MakeDoor(env.transform, "Door_VaultN", new Vector2(13.9f, -9.25f), new Vector2(0.6f, 3f), null, doorSprite);
             dVaultN.requiresChoices = new[] { new StoryChoice { panel = b1, exit = 0 } };
             StoryDoor dVaultS = MakeDoor(env.transform, "Door_VaultS", new Vector2(8.2f, -12.4f), new Vector2(3f, 0.6f), null, doorSprite);
             dVaultS.requiresChoices = new[] { new StoryChoice { panel = b1, exit = 1 } };
 
-            // Relay / Clockwork doors: B2 exit 0 (cog route) opens the Clockwork wing, exit 1 (plain route) the Relay wing
+            // Relay / Clockwork doors: B2's upper-right exit (0, the plain route) opens the Relay door above; its lower-right exit (1, through the rotator) opens the Clockwork door below
             StoryDoor dClock = MakeDoor(env.transform, "Door_Clockwork", new Vector2(10.75f, 4.475f), new Vector2(0.6f, 2.45f), null, doorSprite);
-            dClock.requiresChoices = new[] { new StoryChoice { panel = b2, exit = 0 } };
+            dClock.requiresChoices = new[] { new StoryChoice { panel = b2, exit = 1 } };
             StoryDoor dRelay = MakeDoor(env.transform, "Door_Relay", new Vector2(10.75f, 7.525f), new Vector2(0.6f, 2.45f), null, doorSprite);
-            dRelay.requiresChoices = new[] { new StoryChoice { panel = b2, exit = 1 } };
+            dRelay.requiresChoices = new[] { new StoryChoice { panel = b2, exit = 0 } };
 
             // Tutorial Annex doors: the way in opens with E1; each chamber's exit opens when its set is complete
             MakeDoor(env.transform, "Door_Annex", new Vector2(-5.25f, -6f), new Vector2(0.6f, 3f), new[] { e1 }, doorSprite);
@@ -1098,9 +1104,9 @@ namespace LaserTrace.EditorTools
 
             // B2's two conduits through the east corridor to the Clockwork / Relay doors
             StoryCable cClock = MakeCable(env.transform, "Cable_B2_Clockwork", b2, new[] { new Vector2(3.3f, 5f), new Vector2(10.4f, 5f), new Vector2(10.4f, 4.45f), new Vector2(10.75f, 4.45f) }, cableSprite);
-            cClock.onlyWhenExit = 0;
+            cClock.onlyWhenExit = 1;
             StoryCable cRelay = MakeCable(env.transform, "Cable_B2_Relay", b2, new[] { new Vector2(3.3f, 5f), new Vector2(3.3f, 6f), new Vector2(10.4f, 6f), new Vector2(10.4f, 7.5f), new Vector2(10.75f, 7.5f) }, cableSprite);
-            cRelay.onlyWhenExit = 1;
+            cRelay.onlyWhenExit = 0;
 
             // Prism Tower chain: P1 -> P2 -> P3 -> P4 -> F1
             MakeCable(env.transform, "Cable_P1_P2", p1, new[] { new Vector2(-3.5f, 19f), new Vector2(3.5f, 19f) }, cableSprite);
@@ -1126,6 +1132,7 @@ namespace LaserTrace.EditorTools
             // Panels you placed with Panel Studio (LaserTrace > Panel Studio)
             AddCustomPanels(env.transform, kioskSprite, white);
             FacilityShards.Add(env.transform);
+            FacilityShortcuts.Add(env.transform);
             FacilityDecor.Apply(env.transform, cam); // visual polish: wall shadows, corner caps, floor decals, vignette (DesignNotes/overworld_visuals.md)
 
             // Player
@@ -1141,7 +1148,7 @@ namespace LaserTrace.EditorTools
             UiFactory.AddGlow(promptText, new Color(0f, 0.8f, 1f, 0.6f));
             Text toastText = UiFactory.Label(canvas.transform, "ToastText", "", 52, Theme.Yellow, font, Center, new Vector2(0f, 430f), new Vector2(1600f, 80f));
             UiFactory.AddGlow(toastText, new Color(1f, 0.5f, 0f, 0.7f));
-            Text controlsHint = UiFactory.Label(canvas.transform, "ControlsHint", "WASD  MOVE      E  USE      TAB  MAP      ESC  PAUSE", 24, Theme.Grey, font, Center, new Vector2(0f, -505f), new Vector2(1400f, 36f));
+            Text controlsHint = UiFactory.Label(canvas.transform, "ControlsHint", "WASD  MOVE      SHIFT  SPRINT      E  USE      TAB  MAP      ESC  PAUSE", 24, Theme.Grey, font, Center, new Vector2(0f, -505f), new Vector2(1400f, 36f));
 
             // PanelScreen
             RectTransform panelOverlay = UiFactory.Stretch(UiFactory.Create("PanelScreenOverlay", canvas.transform));

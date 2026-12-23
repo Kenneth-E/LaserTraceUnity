@@ -163,6 +163,17 @@ namespace LaserTrace.Tests.PlayMode
             Find<CameraFollow>("Main Camera").SnapToTarget();
             yield return new WaitForSecondsRealtime(2.5f);
             yield return Shot("24_spectrum_wall");
+            // Shortcut gate: shut, then open once the wing's shard is found
+            world.Progress.StartNewStory();
+            world.RefreshAll(false);
+            world.Player.Teleport(new Vector2(-3.2f, -5.0f));
+            Find<CameraFollow>("Main Camera").SnapToTarget();
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Shot("30_gate_closed");
+            world.Progress.FindStoryShard("S14");
+            world.RefreshAll(true);
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Shot("31_gate_open");
 
             // New areas: Tutorial Annex, Prism Tower, Vault II
             foreach (var spot in new[] { new KeyValuePair<string, Vector2>("15_gallery_sleepers", new Vector2(-3f, -19f)), new KeyValuePair<string, Vector2>("16_gallery_echo", new Vector2(-37f, -19f)), new KeyValuePair<string, Vector2>("17_gallery_garden", new Vector2(-71f, -19f)), new KeyValuePair<string, Vector2>("12_annex_a", new Vector2(-16f, -7f)), new KeyValuePair<string, Vector2>("13_tower", new Vector2(0f, 22f)), new KeyValuePair<string, Vector2>("14_vault_north", new Vector2(18f, -9.25f)) })

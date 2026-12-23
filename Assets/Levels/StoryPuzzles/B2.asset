@@ -13,13 +13,11 @@ MonoBehaviour:
   m_Name: B2
   m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
   kind: 2
-  note: Branch ramp 2/4 'The Cog Door and the Plain Door' (idea BN2). Exit 0 (5,1)
-    is the cog route and opens the CLOCKWORK wing; exit 1 (5,4) is the plain route
-    and opens the RELAY wing. Replay to switch.
+  note: 'Branch ramp 2/4 (idea BN2, redrawn so the exits face their doors). The upper-right exit (1,5) is the plain route and opens the RELAY door (the upper one); the lower-right exit (4,5) goes through the rotator, the cog route, and opens the CLOCKWORK door (the lower one). Replay to switch.'
   rows:
-  - . . . E . .
-  - . / R / \ .
   - . . . . . .
+  - . / . . . X
+  - E \ . . . .
+  - . R . . . .
+  - . \ . . . X
   - . . . . . .
-  - . . . . . .
-  - . X . . X .

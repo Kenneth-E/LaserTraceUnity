@@ -60,6 +60,15 @@ namespace LaserTrace.Presentation
                 UiFactory.Panel(content, "Dot_" + panel.panelId, dot, anchor, (panel.Position - center) * Scale, new Vector2(14f, 14f));
             }
 
+            foreach (StoryShortcut gate in world.Shortcuts)
+            {
+                StoryRoom gateRoom = StoryRooms.At(gate.Position);
+                if (gateRoom == null || !world.Progress.HasVisitedStoryRoom(gateRoom.Id)) continue;
+                RectTransform ring = UiFactory.Place(UiFactory.Create("Gate", content), anchor, (gate.Position - center) * Scale, new Vector2(20f, 20f));
+                UiFactory.AddImage(ring, gate.IsOpen ? Color.white : new Color(gate.Tint.r, gate.Tint.g, gate.Tint.b, 0.55f),
+                    gate.IsOpen ? ProceduralSprites.Dot : ProceduralSprites.DotHollow);
+            }
+
             foreach (StoryShard shard in world.Shards)
             {
                 if (!shard.showOnMap) continue;

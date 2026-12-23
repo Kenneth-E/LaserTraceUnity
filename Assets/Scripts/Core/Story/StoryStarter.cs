@@ -168,14 +168,15 @@ namespace LaserTrace.Core
 
             // ---------------------------------------------------------------- the Hub's branch panel and the secret vault
             new StoryStarterPanel("H1", "Central Hub", StoryPanelKind.Branch,
-                "PLACEHOLDER. BRANCH panel in the Hub: three X exits, any one solves it. Exit order is top-to-bottom, left-to-right: " +
-                "(2,5) opens the EAST wing, (4,0) opens the WEST wing, (4,5) opens the secret VAULT. Choosing one closes the other two; replay the panel to switch.", true,
+                "PLACEHOLDER. BRANCH panel in the Hub: three X exits, any one solves it. Each exit sits on the side of the board facing the door it opens: " +
+                "(2,5) on the right edge opens the EAST wing, (4,0) on the left edge opens the WEST wing, (5,3) on the bottom edge opens the secret VAULT to the south. " +
+                "Choosing one closes the other two; replay the panel to switch.", true,
                 ". . E . . .",
                 ". . . . . .",
                 ". \\ / . . X",
                 ". . . . . .",
-                "X \\ . . . X",
-                ". . . . . ."),
+                "X \\ . \\ . .",
+                ". . . X . ."),
 
             new StoryStarterPanel("V1", "Vault", StoryPanelKind.Predict,
                 "PLACEHOLDER. Secret vault, reached only by choosing the third exit on H1. Reward panel: put something special here.", true,
@@ -347,21 +348,23 @@ namespace LaserTrace.Core
 
             // ---------------------------------------------------------------- Branch ramp (world choices)
             new StoryStarterPanel("B1", "Vault", StoryPanelKind.Branch,
-                "Branch ramp 1/4 'North Door or East Door' (idea BN1). Exit 0 (0,1) opens the NORTH vault chamber and shuts the south one; exit 1 (2,4) opens the SOUTH chamber. One tap each; replay to switch.", false,
-                ". X E . .",
+                "Branch ramp 1/4 'North Door or East Door' (idea BN1, redrawn so the exits face their doors). The right-edge exit (1,4) opens the EAST vault chamber and shuts the south one; " +
+                "the bottom-edge exit (4,1) opens the SOUTH chamber. One tap each (the mirror at (1,2) goes right, the one at (1,1) goes down); replay to switch.", false,
+                ". . E . .",
+                ". \\ / . X",
                 ". . . . .",
-                ". / / . X",
                 ". . . . .",
-                ". . . . ."),
+                ". X . . ."),
 
             new StoryStarterPanel("B2", "Central Hub", StoryPanelKind.Branch,
-                "Branch ramp 2/4 'The Cog Door and the Plain Door' (idea BN2). Exit 0 (5,1) is the cog route and opens the CLOCKWORK wing; exit 1 (5,4) is the plain route and opens the RELAY wing. Replay to switch.", false,
-                ". . . E . .",
-                ". / R / \\ .",
+                "Branch ramp 2/4 'The Cog Door and the Plain Door' (idea BN2, redrawn so the exits face their doors). The upper-right exit (1,5) is the plain route and opens the RELAY door (the upper one); " +
+                "the lower-right exit (4,5) goes through the rotator, the cog route, and opens the CLOCKWORK door (the lower one). Replay to switch.", false,
                 ". . . . . .",
-                ". . . . . .",
-                ". . . . . .",
-                ". X . . X ."),
+                ". / . . . X",
+                "E \\ . . . .",
+                ". R . . . .",
+                ". \\ . . . X",
+                ". . . . . ."),
 
             // ---------------------------------------------------------------- Annex wing: Sleepers (activated bumpers)
             new StoryStarterPanel("S1", "Annex", StoryPanelKind.Predict,

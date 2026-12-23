@@ -232,6 +232,28 @@ namespace LaserTrace.Presentation
             Play(ProceduralAudio.Pop, 0.35f, 0.6f, 0f);
         }
 
+        /// <summary>A wing completed: a big warm chord that opens up, with a whoosh.</summary>
+        public static void PlayWingComplete()
+        {
+            if (!Enabled) return;
+            PlayChime(0, 0.5f);
+            PlayChime(2, 0.45f, 0.08f);
+            PlayChime(4, 0.45f, 0.16f);
+            PlayChime(7, 0.4f, 0.26f);
+            PlayChime(9, 0.35f, 0.36f);
+            PlayChime(12, 0.3f, 0.46f);
+            Play(ProceduralAudio.Whoosh, 0.35f, 0.9f, 0f);
+        }
+
+        /// <summary>Stepping through a shortcut gate: a rising sweep and a soft landing chime.</summary>
+        public static void PlayWarp()
+        {
+            if (!Enabled) return;
+            Play(ProceduralAudio.Whoosh, 0.55f, 1.25f, 0f);
+            Play(ProceduralAudio.Charge, 0.35f, 1.3f, 0f);
+            PlayChime(7, 0.3f, 0.28f);
+            PlayChime(11, 0.25f, 0.36f);
+        }
         /// <summary>A hidden shard waking up: two soft high notes.</summary>
         public static void PlayShardReveal()
         {

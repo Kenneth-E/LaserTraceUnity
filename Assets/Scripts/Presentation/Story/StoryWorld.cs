@@ -37,12 +37,18 @@ namespace LaserTrace.Presentation
         private readonly List<IStoryReactive> _reactives = new List<IStoryReactive>();
         private readonly List<StoryShard> _shards = new List<StoryShard>();
         private ShardHud _hud;
+        private readonly List<StoryShortcut> _shortcuts = new List<StoryShortcut>();
+        private bool _travelling;
+        private float _shortcutReadyAt;
         private float _nextAutosave;
         private Coroutine _toast;
 
         public GameProgress Progress { get { return GameContext.Progress; } }
         public IReadOnlyList<StoryPanel> Panels { get { return _panels; } }
         public IReadOnlyList<StoryShard> Shards { get { return _shards; } }
+        public IReadOnlyList<StoryShortcut> Shortcuts { get { return _shortcuts; } }
+        /// <summary>True during the flash of light while stepping through a shortcut gate.</summary>
+        public bool IsTravelling { get { return _travelling; } }
         public StoryPlayer Player { get { return player; } }
         public PanelScreen Screen { get { return panelScreen; } }
         public bool IsPaused { get { return pauseMenu != null && pauseMenu.activeSelf; } }
@@ -60,6 +66,8 @@ namespace LaserTrace.Presentation
                 if (panel != null) _panels.Add(panel);
                 var shard = behaviour as StoryShard;
                 if (shard != null) _shards.Add(shard);
+                var gate = behaviour as StoryShortcut;
+                if (gate != null) _shortcuts.Add(gate);
             }
             CheckIds();
 
@@ -137,9 +145,10 @@ namespace LaserTrace.Presentation
             }
             if (keyboard != null && keyboard.tabKey.wasPressedThisFrame && mapScreen != null && !panelScreen.IsOpen && !IsPaused) mapScreen.Toggle(this);
 
-            player.Frozen = panelScreen.IsOpen || IsPaused || (mapScreen != null && mapScreen.IsOpen);
+            player.Frozen = panelScreen.IsOpen || IsPaused || _travelling || (mapScreen != null && mapScreen.IsOpen);
             DiscoverRoom();
             CollectNearbyShards();
+            UpdateShortcuts();
             RefreshPrompt();
 
             if (Time.time >= _nextAutosave)
@@ -182,6 +191,42 @@ namespace LaserTrace.Presentation
                 }
             }
             return best;
+        }
+
+        // ------------------------------------------------------------------ shortcut gates
+
+        /// <summary>Stepping into an open gate carries the player to its partner.</summary>
+        private void UpdateShortcuts()
+        {
+            if (_travelling || player.Frozen || Time.unscaledTime < _shortcutReadyAt) return;
+            Vector2 at = player.Position;
+            foreach (StoryShortcut gate in _shortcuts)
+            {
+                if (!gate.IsOpen || gate.partner == null) continue;
+                if (Vector2.Distance(at, gate.Position) > 0.6f) continue;
+                StartCoroutine(TravelThrough(gate));
+                break;
+            }
+        }
+
+        private IEnumerator TravelThrough(StoryShortcut gate)
+        {
+            _travelling = true;
+            player.Frozen = true;
+            SoundPlayer.PlayWarp();
+            if (cameraFollow != null) cameraFollow.Punch(0.25f);
+            StoryShortcut to = gate.partner;
+            float fadeIn = FeelSettings.ReducedEffects ? 0.12f : 0.22f;
+            yield return ScreenFlash.Run(fadeIn, 0.4f, () =>
+            {
+                player.Teleport(to.ExitPoint);
+                if (cameraFollow != null) cameraFollow.SnapToTarget();
+                DiscoverRoom();
+                SavePosition();
+                ShardBurst.Ring(to.transform.position, to.Tint, 3.2f);
+            });
+            _shortcutReadyAt = Time.unscaledTime + 0.8f;
+            _travelling = false;
         }
 
         // ------------------------------------------------------------------ prism shards

@@ -775,5 +775,83 @@ namespace LaserTrace.Tests.PlayMode
             Assert.AreEqual(0, world.Progress.FoundShardCount);
             Assert.IsFalse(par.Available);
         }
+
+        [UnityTest]
+        public IEnumerator Facility_Sprint_IsFasterThanWalking()
+        {
+            yield return LoadScene(SceneNames.Facility);
+            var world = UnityEngine.Object.FindFirstObjectByType<StoryWorld>();
+            yield return WaitUntil(() => world.IsReady, "StoryWorld is ready");
+            StoryPlayer player = world.Player;
+
+            // Distance covered in a fixed time is robust against the physics damping between steps.
+            Func<bool, IEnumerator> run = null;
+            float walked = 0f, sprinted = 0f;
+
+            player.SprintOverride = false;
+            player.Teleport(new Vector2(-1f, -8f));
+            player.WalkTo(new Vector2(4.5f, -8f));
+            yield return new WaitForSeconds(0.15f);
+            Vector2 a = player.Position;
+            yield return new WaitForSeconds(0.45f);
+            walked = Vector2.Distance(a, player.Position);
+            Assert.IsFalse(player.IsSprinting);
+
+            player.SprintOverride = true;
+            player.Teleport(new Vector2(-1f, -8f));
+            player.WalkTo(new Vector2(4.5f, -8f));
+            yield return new WaitForSeconds(0.15f);
+            Vector2 b = player.Position;
+            yield return new WaitForSeconds(0.35f);
+            sprinted = Vector2.Distance(b, player.Position) * (0.45f / 0.35f); // normalise to the same time window
+            Assert.IsTrue(player.IsSprinting);
+
+            Assert.Greater(walked, 1.2f, "the player actually walked");
+            Assert.Greater(sprinted, walked * 1.35f, "sprinting covers clearly more ground in the same time");
+            Assert.Less(sprinted, walked * (player.sprintMultiplier + 0.35f), "but not absurdly more");
+            player.SprintOverride = null;
+        }
+        [UnityTest]
+        public IEnumerator Facility_ShortcutGates_OpenWithTheirShards_AndCarryThePlayerBothWays()
+        {
+            yield return LoadScene(SceneNames.Facility);
+            var world = UnityEngine.Object.FindFirstObjectByType<StoryWorld>();
+            yield return WaitUntil(() => world.IsReady, "StoryWorld is ready");
+            world.Progress.StartNewStory();
+            world.RefreshAll(false);
+
+            StoryShortcut far = null, near = null;
+            foreach (StoryShortcut g in world.Shortcuts)
+            {
+                if (g.name == "Shortcut_Gallery_Far") far = g;
+                if (g.name == "Shortcut_Gallery_Near") near = g;
+            }
+            Assert.IsNotNull(far, "far gate exists");
+            Assert.IsNotNull(near, "near gate exists");
+            Assert.AreSame(near, far.partner);
+            Assert.IsFalse(far.IsOpen || near.IsOpen, "closed until the wing's shard is found");
+
+            // A closed gate does nothing when you walk into it.
+            world.Player.Teleport(far.Position);
+            yield return new WaitForSeconds(0.4f);
+            Assert.Less(Vector2.Distance(world.Player.Position, far.Position), 0.6f, "a closed gate does not carry you anywhere");
+
+            world.Progress.FindStoryShard("S14");
+            world.RefreshAll(true);
+            Assert.IsTrue(far.IsOpen && near.IsOpen, "both ends open together");
+
+            // Far -> near
+            world.Player.Teleport(far.Position + new Vector2(0f, -1.5f));
+            yield return null;
+            world.Player.Teleport(far.Position);
+            yield return WaitUntil(() => Vector2.Distance(world.Player.Position, near.ExitPoint) < 0.4f, "carried to the near gate");
+            Assert.Greater(Vector2.Distance(world.Player.Position, near.Position), 1f, "you land beside the gate, not inside it");
+            yield return new WaitForSecondsRealtime(1.2f);
+            Assert.IsFalse(world.IsTravelling);
+
+            // Near -> far
+            world.Player.Teleport(near.Position);
+            yield return WaitUntil(() => Vector2.Distance(world.Player.Position, far.ExitPoint) < 0.4f, "carried back to the far gate");
+        }
     }
 }
