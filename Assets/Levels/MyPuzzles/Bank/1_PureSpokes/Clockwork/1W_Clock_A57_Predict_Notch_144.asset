@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8055a93bdcc97ff42be1165b2a98b848, type: 3}
+  m_Name: 1W_Clock_A57_Predict_Notch_144
+  m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
+  kind: 0
+  note: '[1W_Clock | Tier A 57/100] Wing: Spoke: Clockwork | Shape: Notch 8x8 | Exits: (7,5) | Steps: 13 (rev 1)'
+  rows:
+  - '. . . . _ _ _ _'
+  - '. . . . _ _ _ _'
+  - '. . . \ . . . .'
+  - '. . . . . / . .'
+  - '. . / R . / . .'
+  - '. . r R . r . .'
+  - '. r / r . . . E'
+  - '. . . . . . . .'

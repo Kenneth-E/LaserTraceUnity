@@ -43,7 +43,13 @@ namespace LaserTrace.EditorTools
             new Row("S11", 18.8f, -0.9f, par: "C3"),           // Clockwork: par prism over C3
             new Row("S12", -5.0f, 27.0f),                      // Prism Tower: north-west corner
             new Row("S13", 12.5f, -11.2f, onMap: false),       // Vault: a secret corner (never on the map)
-            new Row("S14", 1.6f, -22.3f)                       // Gallery: Sleepers chamber
+            new Row("S14", 1.6f, -22.3f),                      // Gallery: Sleepers chamber
+            new Row("S15", 19.6f, 28.6f, par: "XP3"),          // Pure Prism Spoke: par prism over XP3
+            new Row("S16", 34.4f, 14.0f, needs: "XRP2"),       // Relay x Prism intersection
+            new Row("S17", 34.4f, 0.2f, par: "XRC2"),          // Relay x Clockwork intersection: par prism
+            new Row("S18", 51.2f, 23.2f, par: "XC1"),          // Singularity Core Sanctum: 100/100 Route par prism
+            new Row("S19", -11.5f, -34.2f, needs: "SG2"),      // South Lattice: Sleepers x Glass intersection
+            new Row("S20", -22.5f, -46.5f, par: "ST3")         // South 3-Way Confluence: 100/100 Branch par prism
         };
 
         public static void Add(Transform parent)

@@ -27,6 +27,7 @@ namespace LaserTrace.EditorTools
     {
         private enum Tool { Paint, Rotate, Erase, Pick }
         private enum Trace { Off, AsDrawn, Solution }
+        private enum ReviewTab { Unreviewed = 0, Approved = 1, Denied = 2, All = 3 }
 
         private const string StoryFolder = "Assets/Levels/StoryPuzzles";
         private const string MineFolder = "Assets/Levels/MyPuzzles";
@@ -37,6 +38,7 @@ namespace LaserTrace.EditorTools
         [SerializeField] private Tool _tool = Tool.Paint;
         [SerializeField] private Trace _trace = Trace.AsDrawn;
         [SerializeField] private int _folderTab;
+        [SerializeField] private ReviewTab _reviewTab = ReviewTab.Unreviewed;
         [SerializeField] private string _search = "";
         [SerializeField] private bool _placementFoldout = true;
         [SerializeField] private bool _toolsFoldout = true;
@@ -66,7 +68,7 @@ namespace LaserTrace.EditorTools
         public static void Open()
         {
             var window = GetWindow<PanelStudioWindow>("Panel Studio");
-            window.minSize = new Vector2(980f, 640f);
+            window.minSize = new Vector2(1040f, 660f);
             window.RefreshLibrary();
         }
 
@@ -75,6 +77,12 @@ namespace LaserTrace.EditorTools
         {
             Open();
             var window = GetWindow<PanelStudioWindow>();
+            if (asset != null)
+            {
+                StoryReviewStatus status = PuzzleReviewLists.LoadOrCreate().GetStatus(asset);
+                if (window._reviewTab != ReviewTab.All && !MatchesReviewTab(status, window._reviewTab))
+                    window._reviewTab = TabForStatus(status);
+            }
             window.Select(asset);
         }
 
@@ -87,10 +95,13 @@ namespace LaserTrace.EditorTools
         private void OnDisable()
         {
             Undo.undoRedoPerformed -= OnUndoRedo;
+            AssetDatabase.SaveAssets();
         }
 
         private void OnUndoRedo()
         {
+            PuzzleReviewLists lists = PuzzleReviewLists.Load();
+            if (lists != null) lists.InvalidateCache();
             StopPlaytest();
             Repaint();
         }
@@ -111,6 +122,96 @@ namespace LaserTrace.EditorTools
                 if (asset != null) _library.Add(asset);
             }
             _library.Sort((a, b) => string.Compare(a.name, b.name, StringComparison.OrdinalIgnoreCase));
+            PuzzleReviewLists.LoadOrCreate().Sync(_library);
+        }
+
+        private static bool MatchesReviewTab(StoryReviewStatus status, ReviewTab tab)
+        {
+            if (tab == ReviewTab.All) return true;
+            if (tab == ReviewTab.Approved) return status == StoryReviewStatus.Approved;
+            if (tab == ReviewTab.Denied) return status == StoryReviewStatus.Denied;
+            return status == StoryReviewStatus.Unreviewed;
+        }
+
+        private static ReviewTab TabForStatus(StoryReviewStatus status)
+        {
+            if (status == StoryReviewStatus.Approved) return ReviewTab.Approved;
+            if (status == StoryReviewStatus.Denied) return ReviewTab.Denied;
+            return ReviewTab.Unreviewed;
+        }
+
+        private bool MatchesFolderAndSearch(StoryPuzzleAsset asset)
+        {
+            if (asset == null || !InFolderTab(asset)) return false;
+            if (!string.IsNullOrEmpty(_search) && asset.name.IndexOf(_search, StringComparison.OrdinalIgnoreCase) < 0) return false;
+            return true;
+        }
+
+        private List<StoryPuzzleAsset> VisibleLibrary(PuzzleReviewLists lists)
+        {
+            var result = new List<StoryPuzzleAsset>();
+            foreach (StoryPuzzleAsset asset in _library)
+            {
+                if (!MatchesFolderAndSearch(asset)) continue;
+                if (!MatchesReviewTab(lists.GetStatus(asset), _reviewTab)) continue;
+                result.Add(asset);
+            }
+            return result;
+        }
+
+        private void ApplyReviewDecision(StoryReviewStatus status, bool autoAdvance)
+        {
+            if (_asset == null) return;
+            PuzzleReviewLists lists = PuzzleReviewLists.LoadOrCreate();
+            List<StoryPuzzleAsset> visibleBefore = VisibleLibrary(lists);
+            int idx = visibleBefore.IndexOf(_asset);
+            bool wasPlaying = _playing;
+            string reviewedName = _asset.name;
+
+            StoryPuzzleAsset next = null;
+            if (autoAdvance && idx >= 0)
+            {
+                if (idx + 1 < visibleBefore.Count) next = visibleBefore[idx + 1];
+                else if (idx - 1 >= 0) next = visibleBefore[idx - 1];
+            }
+
+            lists.SetStatus(_asset, status);
+
+            string verb = status == StoryReviewStatus.Approved
+                ? "✓ Approved"
+                : (status == StoryReviewStatus.Denied ? "✕ Denied (moved to Denied list)" : "↺ Moved back to Unreviewed");
+
+            if (autoAdvance && _reviewTab != ReviewTab.All && !MatchesReviewTab(status, _reviewTab))
+            {
+                Select(next);
+                if (wasPlaying && _asset != null)
+                {
+                    StoryPanelValidation nv = Validation(_asset);
+                    if (nv != null && nv.IsValid) StartPlaytest();
+                }
+            }
+
+            Say(verb + ": '" + reviewedName + "'" + (_asset != null && _asset.name != reviewedName ? "  →  Now viewing '" + _asset.name + "'" : ""), MessageType.Info);
+            Repaint();
+        }
+
+        private void StepSelection(int delta)
+        {
+            PuzzleReviewLists lists = PuzzleReviewLists.LoadOrCreate();
+            List<StoryPuzzleAsset> visible = VisibleLibrary(lists);
+            if (visible.Count == 0) return;
+
+            bool wasPlaying = _playing;
+            int idx = _asset != null ? visible.IndexOf(_asset) : -1;
+            int nextIdx = idx < 0 ? 0 : Mathf.Clamp(idx + delta, 0, visible.Count - 1);
+            if (visible[nextIdx] == _asset) return;
+
+            Select(visible[nextIdx]);
+            if (wasPlaying && _asset != null)
+            {
+                StoryPanelValidation nv = Validation(_asset);
+                if (nv != null && nv.IsValid) StartPlaytest();
+            }
         }
 
         private void Select(StoryPuzzleAsset asset)
@@ -150,6 +251,8 @@ namespace LaserTrace.EditorTools
             asset.note = note;
             AssetDatabase.CreateAsset(asset, path);
             AssetDatabase.SaveAssets();
+            if (_reviewTab != ReviewTab.All) _reviewTab = ReviewTab.Unreviewed;
+            if (_folderTab == 1) _folderTab = 0;
             RefreshLibrary();
             return asset;
         }
@@ -158,16 +261,19 @@ namespace LaserTrace.EditorTools
 
         private void OnGUI()
         {
+            HandleReviewHotkeys();
+
             EditorGUILayout.BeginHorizontal();
-            DrawLibrary(230f);
+            DrawLibrary(285f);
             EditorGUILayout.BeginVertical();
             if (_asset == null)
             {
                 GUILayout.Space(30f);
-                EditorGUILayout.HelpBox("Pick a puzzle on the left, or press New to create one in Assets/Levels/MyPuzzles.\n\nTip: paint with the left mouse button, erase with the right, drag to paint several cells.", MessageType.Info);
+                EditorGUILayout.HelpBox("Pick a puzzle from one of the 3 lists on the left (Unreviewed, Approved, or Denied), or press New to create one in Assets/Levels/MyPuzzles.\n\nQuick Triage Hotkeys:  [A] Approve & Next    [D] Deny & Next    [U] Move to Unreviewed    [↑ / ↓] Prev / Next    [P] Toggle Playtest", MessageType.Info);
             }
             else
             {
+                DrawReviewBar();
                 DrawToolbar();
                 EditorGUILayout.BeginHorizontal();
                 DrawBoardArea();
@@ -179,32 +285,244 @@ namespace LaserTrace.EditorTools
             EditorGUILayout.EndHorizontal();
         }
 
+        private void HandleReviewHotkeys()
+        {
+            Event e = Event.current;
+            if (e == null || e.type != EventType.KeyDown) return;
+            if (EditorGUIUtility.editingTextField || e.control || e.command || e.alt) return;
+
+            if (e.keyCode == KeyCode.UpArrow || e.keyCode == KeyCode.LeftBracket)
+            {
+                StepSelection(-1);
+                e.Use();
+            }
+            else if (e.keyCode == KeyCode.DownArrow || e.keyCode == KeyCode.RightBracket)
+            {
+                StepSelection(1);
+                e.Use();
+            }
+            else if (_asset != null && e.keyCode == KeyCode.A)
+            {
+                ApplyReviewDecision(StoryReviewStatus.Approved, true);
+                e.Use();
+            }
+            else if (_asset != null && (e.keyCode == KeyCode.D || e.keyCode == KeyCode.X))
+            {
+                ApplyReviewDecision(StoryReviewStatus.Denied, true);
+                e.Use();
+            }
+            else if (_asset != null && e.keyCode == KeyCode.U)
+            {
+                ApplyReviewDecision(StoryReviewStatus.Unreviewed, true);
+                e.Use();
+            }
+            else if (_asset != null && e.keyCode == KeyCode.P)
+            {
+                if (_playing) StopPlaytest(); else StartPlaytest();
+                e.Use();
+                Repaint();
+            }
+            else if (_playing && (e.keyCode == KeyCode.Space || e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter))
+            {
+                TriggerPlaytestPrimaryAction();
+                e.Use();
+                Repaint();
+            }
+        }
+
+        private void TriggerPlaytestPrimaryAction()
+        {
+            if (_predictRound != null && _predictRound.CanSubmit)
+            {
+                AnswerResult answer = _predictRound.Submit();
+                _playShot = LaserSimulator.Simulate(_predictPuzzle.Grid);
+                _playResult = answer.IsCorrect ? "✓ Correct!" : "✗ Not quite. The red line is where the laser really went.";
+            }
+            else if (_routeRound != null && !_routeRound.IsSolved)
+            {
+                _playShot = _routeRound.Fire();
+                if (_routeRound.IsSolved)
+                {
+                    string stars = new string('★', _routeRound.Stars);
+                    _playResult = "✓ Solved in " + _routeRound.Moves + " tap(s), " + _routeRound.Fires + " shot(s)  " + stars + "  (par " + _routeRound.Puzzle.Par + ")" +
+                                  (_routeRound.ChosenTarget >= 0 ? "  - exit #" + _routeRound.ChosenTarget : "");
+                }
+                else
+                {
+                    _playResult = _playShot.IsValid ? "✗ Missed. The red line shows where it went." : "✗ The laser was lost: " + _playShot.Failure;
+                }
+            }
+        }
+
+        private void DrawReviewBar()
+        {
+            PuzzleReviewLists lists = PuzzleReviewLists.LoadOrCreate();
+            StoryReviewStatus status = lists.GetStatus(_asset);
+            List<StoryPuzzleAsset> visible = VisibleLibrary(lists);
+            int idx = visible.IndexOf(_asset);
+
+            EditorGUILayout.BeginHorizontal(EditorStyles.helpBox);
+
+            // Prev / Next navigation
+            using (new EditorGUI.DisabledScope(visible.Count == 0 || idx <= 0))
+            {
+                if (GUILayout.Button("◀ Prev", GUILayout.Width(58f), GUILayout.Height(24f))) StepSelection(-1);
+            }
+            string posLabel = idx >= 0 ? ((idx + 1) + " / " + visible.Count) : ("– / " + visible.Count);
+            var centered = new GUIStyle(EditorStyles.miniBoldLabel) { alignment = TextAnchor.MiddleCenter };
+            GUILayout.Label(posLabel, centered, GUILayout.Width(58f), GUILayout.Height(24f));
+            using (new EditorGUI.DisabledScope(visible.Count == 0 || (idx >= 0 && idx >= visible.Count - 1)))
+            {
+                if (GUILayout.Button("Next ▶", GUILayout.Width(58f), GUILayout.Height(24f))) StepSelection(1);
+            }
+
+            GUILayout.Space(8f);
+
+            // Current status pill
+            Color oldColor = GUI.color;
+            if (status == StoryReviewStatus.Approved)
+            {
+                GUI.color = new Color(0.45f, 1f, 0.6f);
+                GUILayout.Label("● LIST: APPROVED", EditorStyles.boldLabel, GUILayout.Width(132f), GUILayout.Height(24f));
+            }
+            else if (status == StoryReviewStatus.Denied)
+            {
+                GUI.color = new Color(1f, 0.5f, 0.45f);
+                GUILayout.Label("● LIST: DENIED", EditorStyles.boldLabel, GUILayout.Width(132f), GUILayout.Height(24f));
+            }
+            else
+            {
+                GUI.color = new Color(0.85f, 0.88f, 0.95f);
+                GUILayout.Label("● LIST: UNREVIEWED", EditorStyles.boldLabel, GUILayout.Width(142f), GUILayout.Height(24f));
+            }
+            GUI.color = oldColor;
+
+            GUILayout.FlexibleSpace();
+            GUILayout.Label("Hotkeys: [A] Approve  [D] Deny  [U] Unreview  [↑/↓] Step  [P] Play", EditorStyles.miniLabel, GUILayout.Height(24f));
+            GUILayout.Space(6f);
+
+            Color oldBg = GUI.backgroundColor;
+            GUI.backgroundColor = new Color(0.32f, 0.92f, 0.50f);
+            if (GUILayout.Button("✓ Approve [A]", GUILayout.Width(104f), GUILayout.Height(24f)))
+                ApplyReviewDecision(StoryReviewStatus.Approved, true);
+
+            GUI.backgroundColor = new Color(0.96f, 0.42f, 0.38f);
+            if (GUILayout.Button("✕ Deny [D]", GUILayout.Width(92f), GUILayout.Height(24f)))
+                ApplyReviewDecision(StoryReviewStatus.Denied, true);
+
+            GUI.backgroundColor = new Color(0.78f, 0.82f, 0.90f);
+            using (new EditorGUI.DisabledScope(status == StoryReviewStatus.Unreviewed))
+            {
+                if (GUILayout.Button("↺ Unreview [U]", GUILayout.Width(102f), GUILayout.Height(24f)))
+                    ApplyReviewDecision(StoryReviewStatus.Unreviewed, true);
+            }
+            GUI.backgroundColor = oldBg;
+
+            EditorGUILayout.EndHorizontal();
+        }
+
         private void DrawLibrary(float width)
         {
+            PuzzleReviewLists lists = PuzzleReviewLists.LoadOrCreate();
+
+            int unreviewedCount = 0;
+            int approvedCount = 0;
+            int deniedCount = 0;
+            foreach (StoryPuzzleAsset a in _library)
+            {
+                if (!MatchesFolderAndSearch(a)) continue;
+                StoryReviewStatus s = lists.GetStatus(a);
+                if (s == StoryReviewStatus.Approved) approvedCount++;
+                else if (s == StoryReviewStatus.Denied) deniedCount++;
+                else unreviewedCount++;
+            }
+            int totalCount = unreviewedCount + approvedCount + deniedCount;
+
             EditorGUILayout.BeginVertical(EditorStyles.helpBox, GUILayout.Width(width));
-            EditorGUILayout.LabelField("PUZZLES", EditorStyles.boldLabel);
-            _folderTab = GUILayout.Toolbar(_folderTab, new[] { "All", "Story", "Mine" });
+            EditorGUILayout.LabelField("PUZZLES & REVIEW LISTS", EditorStyles.boldLabel);
+            _folderTab = GUILayout.Toolbar(_folderTab, new[] { "All Folders", "Story", "My Bank" });
             _search = EditorGUILayout.TextField(_search, EditorStyles.toolbarSearchField);
 
-            _libraryScroll = EditorGUILayout.BeginScrollView(_libraryScroll);
-            foreach (StoryPuzzleAsset asset in _library)
+            EditorGUILayout.Space(2f);
+            string[] reviewLabels =
             {
-                if (asset == null || !InFolderTab(asset)) continue;
-                if (!string.IsNullOrEmpty(_search) && asset.name.IndexOf(_search, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                "Unreviewed (" + unreviewedCount + ")",
+                "✓ (" + approvedCount + ")",
+                "✕ (" + deniedCount + ")",
+                "All (" + totalCount + ")"
+            };
+            int nextTab = GUILayout.Toolbar((int)_reviewTab, reviewLabels);
+            if (nextTab != (int)_reviewTab)
+            {
+                _reviewTab = (ReviewTab)nextTab;
+                List<StoryPuzzleAsset> vis = VisibleLibrary(lists);
+                if (_asset == null || !vis.Contains(_asset))
+                    Select(vis.Count > 0 ? vis[0] : null);
+            }
 
+            string listHeading = _reviewTab == ReviewTab.Unreviewed
+                ? "Unreviewed Queue (" + unreviewedCount + ")"
+                : (_reviewTab == ReviewTab.Approved
+                    ? "Approved List (" + approvedCount + ")"
+                    : (_reviewTab == ReviewTab.Denied
+                        ? "Denied List — Saved for Later (" + deniedCount + ")"
+                        : "All Matching Puzzles (" + totalCount + ")"));
+            EditorGUILayout.LabelField(listHeading, EditorStyles.miniBoldLabel);
+
+            List<StoryPuzzleAsset> visible = VisibleLibrary(lists);
+            _libraryScroll = EditorGUILayout.BeginScrollView(_libraryScroll);
+            if (visible.Count == 0)
+            {
+                GUILayout.Space(8f);
+                EditorGUILayout.LabelField("No puzzles in this list.", EditorStyles.centeredGreyMiniLabel);
+            }
+            foreach (StoryPuzzleAsset asset in visible)
+            {
                 StoryPanelValidation v = Validation(asset);
                 bool ok = v != null && v.IsValid;
                 bool selected = asset == _asset;
+                StoryReviewStatus st = lists.GetStatus(asset);
+
                 EditorGUILayout.BeginHorizontal(selected ? EditorStyles.helpBox : GUIStyle.none);
                 GUI.color = ok ? new Color(0.45f, 1f, 0.55f) : new Color(1f, 0.45f, 0.4f);
-                GUILayout.Label(ok ? "●" : "●", GUILayout.Width(14f));
+                GUILayout.Label("●", GUILayout.Width(13f));
+
+                if (_reviewTab == ReviewTab.All)
+                {
+                    GUI.color = st == StoryReviewStatus.Approved
+                        ? new Color(0.45f, 1f, 0.6f)
+                        : (st == StoryReviewStatus.Denied ? new Color(1f, 0.5f, 0.45f) : new Color(0.7f, 0.7f, 0.75f));
+                    string badge = st == StoryReviewStatus.Approved ? "✓" : (st == StoryReviewStatus.Denied ? "✕" : "·");
+                    GUILayout.Label(badge, GUILayout.Width(13f));
+                }
                 GUI.color = Color.white;
+
                 string letter = asset.kind == StoryPanelKind.Predict ? "P" : asset.kind == StoryPanelKind.Route ? "R" : "B";
-                if (GUILayout.Button(asset.name + "   " + letter + " " + (asset.rows != null ? asset.rows.Length : 0) + "x" + (asset.rows != null ? asset.rows.Length : 0), EditorStyles.label))
+                int sz = asset.rows != null ? asset.rows.Length : 0;
+                if (GUILayout.Button(asset.name + "  [" + letter + " " + sz + "x" + sz + "]", EditorStyles.label))
                     Select(asset);
                 EditorGUILayout.EndHorizontal();
             }
             EditorGUILayout.EndScrollView();
+
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("View 3 Lists Asset", EditorStyles.miniButtonLeft))
+            {
+                Selection.activeObject = lists;
+                EditorGUIUtility.PingObject(lists);
+            }
+            using (new EditorGUI.DisabledScope(visible.Count == 0))
+            {
+                if (GUILayout.Button("Copy List (" + visible.Count + ")", EditorStyles.miniButtonRight))
+                {
+                    var sb = new StringBuilder();
+                    foreach (StoryPuzzleAsset a in visible)
+                        sb.AppendLine(a.name + "\t" + AssetDatabase.GetAssetPath(a));
+                    EditorGUIUtility.systemCopyBuffer = sb.ToString();
+                    Say("Copied " + visible.Count + " puzzle path(s) from " + _reviewTab + " list.", MessageType.Info);
+                }
+            }
+            EditorGUILayout.EndHorizontal();
 
             EditorGUILayout.BeginHorizontal();
             if (GUILayout.Button("New")) Select(CreateNew("Puzzle", StoryPanelKind.Predict, GridText.Blank(5), ""));

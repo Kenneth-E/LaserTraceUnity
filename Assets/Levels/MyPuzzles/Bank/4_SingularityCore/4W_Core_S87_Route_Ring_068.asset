@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8055a93bdcc97ff42be1165b2a98b848, type: 3}
+  m_Name: 4W_Core_S87_Route_Ring_068
+  m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
+  kind: 1
+  note: '[4W_Core | Tier S 87/100] Wing: Singularity Core (4-Spoke: Relay × Clockwork × Sleepers × GlassWedge) | Shape: Ring 9x9 | Par: 6 (turn (7,1),(7,2),(7,6)) -> (5,2) | Steps: 19 (rev 4)'
+  rows:
+  - '. . . . . . . E .'
+  - '. . . . . . Dbl . .'
+  - '. . r . . . . . .'
+  - '. . . _ _ _ . . .'
+  - '. . . _ _ _ . . .'
+  - '. t1 X _ _ _ . t1 .'
+  - '. r . . . . . . .'
+  - '. Dtr a\ . . r Tbl . .'
+  - '. . . . . . . . .'

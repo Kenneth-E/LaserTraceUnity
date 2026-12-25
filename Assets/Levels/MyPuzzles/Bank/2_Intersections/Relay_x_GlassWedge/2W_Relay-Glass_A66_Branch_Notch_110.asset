@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8055a93bdcc97ff42be1165b2a98b848, type: 3}
+  m_Name: 2W_Relay-Glass_A66_Branch_Notch_110
+  m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
+  kind: 2
+  note: '[2W_Relay-Glass | Tier A 66/100] Wing: Relay × GlassWedge (Star-Ring Neighbor) | Shape: Notch 8x8 | Branch (4 exits @ 3/5/2/3t) -> (0,5),(1,7),(2,0),(7,4) | Steps: 21 (rev 4)'
+  rows:
+  - '. . . E . X . .'
+  - '. . . . t2 Dtr . X'
+  - 'X . . . . t2 . .'
+  - '. . . . . . . .'
+  - '. . . . . . _ _'
+  - '. . . . . . _ _'
+  - '. . . Ttr / . _ _'
+  - '. . . . X . _ _'

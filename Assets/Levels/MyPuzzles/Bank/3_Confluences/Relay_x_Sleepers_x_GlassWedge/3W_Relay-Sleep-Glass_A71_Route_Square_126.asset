@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8055a93bdcc97ff42be1165b2a98b848, type: 3}
+  m_Name: 3W_Relay-Sleep-Glass_A71_Route_Square_126
+  m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
+  kind: 1
+  note: '[3W_Relay-Sleep-Glass | Tier A 71/100] Wing: Relay × Sleepers × GlassWedge (3-Way Confluence) | Shape: Square 8x8 | Par: 4 (turn (1,3),(3,1)) -> (3,7) | Steps: 27 (rev 7)'
+  rows:
+  - '. . . . . . . .'
+  - '. Ttl . Dbr . a\ . .'
+  - '. . . . . . . .'
+  - '. a\ . . . . . X'
+  - '. . . t0 . . . .'
+  - '. Tbl . . . Tbl t0 .'
+  - '. . . . . . . .'
+  - '. . . . . . E .'

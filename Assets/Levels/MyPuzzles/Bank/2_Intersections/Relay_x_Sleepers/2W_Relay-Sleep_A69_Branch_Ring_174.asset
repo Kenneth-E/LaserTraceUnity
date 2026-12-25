@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8055a93bdcc97ff42be1165b2a98b848, type: 3}
+  m_Name: 2W_Relay-Sleep_A69_Branch_Ring_174
+  m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
+  kind: 2
+  note: '[2W_Relay-Sleep | Tier A 69/100] Wing: Relay × Sleepers (Cross-Chord Bridge) | Shape: Ring 8x8 | Branch (3 exits @ 4/2/3t) -> (4,5),(6,0),(7,5) | Steps: 19 (rev 4)'
+  rows:
+  - '. . . . E . . .'
+  - '. \ . t1 t3 . t3 .'
+  - '. . . . . t1 a/ .'
+  - '. . . _ _ . . .'
+  - '. . . _ _ X . .'
+  - '. . / . . . . .'
+  - 'X / . . . \ # .'
+  - '. . . . . X . .'
