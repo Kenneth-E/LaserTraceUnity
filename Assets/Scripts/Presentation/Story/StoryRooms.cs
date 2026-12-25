@@ -33,6 +33,15 @@ namespace LaserTrace.Presentation
         public static readonly Color EchoTint = new Color(0.95f, 0.85f, 0.55f, 1f);
         public static readonly Color CogTint = new Color(1f, 0.62f, 0.45f, 1f);
         public static readonly Color GardenTint = new Color(0.55f, 0.95f, 0.65f, 1f);
+        public static readonly Color PrismSpokeTint = new Color(0.92f, 0.42f, 1.00f, 1f);
+        public static readonly Color RelayPrismTint = new Color(0.95f, 0.46f, 0.92f, 1f);
+        public static readonly Color RelayClockTint = new Color(0.98f, 0.60f, 0.55f, 1f);
+        public static readonly Color ClockPrismTint = new Color(0.96f, 0.56f, 0.68f, 1f);
+        public static readonly Color SleepGlassTint = new Color(0.65f, 0.76f, 0.98f, 1f);
+        public static readonly Color EchoGlassTint = new Color(0.78f, 0.86f, 0.78f, 1f);
+        public static readonly Color ClockEchoTint = new Color(0.98f, 0.74f, 0.50f, 1f);
+        public static readonly Color SouthTriadTint = new Color(0.82f, 0.72f, 0.96f, 1f);
+        public static readonly Color SingularityTint = new Color(1.00f, 0.92f, 0.48f, 1f);
 
         public static readonly StoryRoom[] All =
         {
@@ -68,7 +77,35 @@ namespace LaserTrace.Presentation
             new StoryRoom("gallery_corridor_3", -48f, -20f, -43f, -16f, CogTint),
             new StoryRoom("gallery_4", -60f, -23f, -48f, -15f, CogTint),
             new StoryRoom("gallery_corridor_4", -65f, -20f, -60f, -16f, GardenTint),
-            new StoryRoom("gallery_5", -77f, -23f, -65f, -15f, GardenTint)
+            new StoryRoom("gallery_5", -77f, -23f, -65f, -15f, GardenTint),
+
+            // East Star Ring: Pure Prism Spoke, 2-Way Intersections, and the Singularity Core Sanctum
+            new StoryRoom("star_prism_corr_w", 6f, 23f, 11f, 27f, PrismSpokeTint),
+            new StoryRoom("star_prism_corr_s", 14f, 16f, 18f, 20f, PrismSpokeTint),
+            new StoryRoom("star_prism", 11f, 20f, 21f, 30f, PrismSpokeTint),
+            new StoryRoom("star_cp_corr", 21f, 26.5f, 26f, 29.5f, ClockPrismTint),
+            new StoryRoom("star_clock_prism", 26f, 26f, 36f, 35f, ClockPrismTint),
+            new StoryRoom("star_rp_corr_n", 21f, 20.9f, 26f, 23.9f, RelayPrismTint),
+            new StoryRoom("star_rp_corr_s", 21f, 11.5f, 26f, 14.5f, RelayPrismTint),
+            new StoryRoom("star_relay_prism", 26f, 11.5f, 36f, 24f, RelayPrismTint),
+            new StoryRoom("star_rc_corr_n", 21f, 6.9f, 26f, 9.9f, RelayClockTint),
+            new StoryRoom("star_rc_corr_s", 21f, -0.5f, 26f, 2.5f, RelayClockTint),
+            new StoryRoom("star_relay_clock", 26f, -1.5f, 36f, 10f, RelayClockTint),
+            new StoryRoom("star_core_corr", 36f, 15.75f, 39f, 19.75f, SingularityTint),
+            new StoryRoom("star_singularity", 39f, 10.75f, 53f, 24.75f, SingularityTint),
+
+            // South Gallery Intersection Lattice: Pairwise Intersections & 3-Way Confluence
+            new StoryRoom("star_sg_corr_e", -8.5f, -27.5f, -4.5f, -23f, SleepGlassTint),
+            new StoryRoom("star_sg_corr_w", -18.5f, -27.5f, -14.5f, -23f, SleepGlassTint),
+            new StoryRoom("star_sleep_glass", -18.5f, -35.5f, -4.5f, -27.5f, SleepGlassTint),
+            new StoryRoom("star_eg_corr_e", -25.5f, -27.5f, -21.5f, -23f, EchoGlassTint),
+            new StoryRoom("star_eg_corr_w", -35.5f, -27.5f, -31.5f, -23f, EchoGlassTint),
+            new StoryRoom("star_echo_glass", -35.5f, -35.5f, -21.5f, -27.5f, EchoGlassTint),
+            new StoryRoom("star_ce_corr_e", -42.5f, -27.5f, -38.5f, -23f, ClockEchoTint),
+            new StoryRoom("star_ce_corr_w", -52.5f, -27.5f, -48.5f, -23f, ClockEchoTint),
+            new StoryRoom("star_clock_echo", -52.5f, -35.5f, -38.5f, -27.5f, ClockEchoTint),
+            new StoryRoom("star_south_triad_corr", -30.5f, -40f, -26.5f, -35.5f, SouthTriadTint),
+            new StoryRoom("star_south_triad", -36.5f, -48f, -20.5f, -40f, SouthTriadTint)
         };
 
         /// <summary>The first room containing the point, or null when it is outside the facility.</summary>

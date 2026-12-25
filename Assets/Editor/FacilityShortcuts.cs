@@ -31,7 +31,10 @@ namespace LaserTrace.EditorTools
                        Near = new Vector2(-3.2f, -3.0f), NearExit = new Vector2(0f, -1.4f), Shards = new[] { "S14" } },
             // Tutorial Annex: the last chamber <-> the Entrance
             new Pair { Name = "Annex", Far = new Vector2(-42.3f, -5.0f), FarExit = new Vector2(0f, -1.4f),
-                       Near = new Vector2(3.2f, -3.0f), NearExit = new Vector2(0f, -1.4f), Shards = new[] { "S03" } }
+                       Near = new Vector2(3.2f, -3.0f), NearExit = new Vector2(0f, -1.4f), Shards = new[] { "S03" } },
+            // Sinking Star Bridge: East Singularity Sanctum <-> South 3-Way Confluence
+            new Pair { Name = "Star", Far = new Vector2(49.5f, 13.0f), FarExit = new Vector2(-1.5f, 0f),
+                       Near = new Vector2(-34.5f, -42.0f), NearExit = new Vector2(1.5f, 0f), Shards = new[] { "S15", "S19" } }
         };
 
         public static void Add(Transform parent)

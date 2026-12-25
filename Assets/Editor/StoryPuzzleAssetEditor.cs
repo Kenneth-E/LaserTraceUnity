@@ -44,6 +44,9 @@ namespace LaserTrace.EditorTools
             if (GUILayout.Button("Open in Panel Studio  (visual editor, playtest, placement)", GUILayout.Height(28)))
                 PanelStudioWindow.OpenWith(asset);
 
+            DrawReviewStatusRow(asset);
+            EditorGUILayout.Space(4);
+
             // Kind and Note
             asset.kind = (StoryPanelKind)EditorGUILayout.EnumPopup("Puzzle Kind", asset.kind);
             EditorGUILayout.LabelField("Designer Note:");
@@ -322,6 +325,36 @@ namespace LaserTrace.EditorTools
                 }
                 EditorGUILayout.EndVertical();
             }
+        }
+
+        private static void DrawReviewStatusRow(StoryPuzzleAsset asset)
+        {
+            PuzzleReviewLists lists = PuzzleReviewLists.LoadOrCreate();
+            StoryReviewStatus current = lists.GetStatus(asset);
+
+            EditorGUILayout.BeginHorizontal(EditorStyles.helpBox);
+            EditorGUILayout.LabelField("Review List:", EditorStyles.miniBoldLabel, GUILayout.Width(76f));
+
+            Color oldBg = GUI.backgroundColor;
+            GUI.backgroundColor = current == StoryReviewStatus.Unreviewed ? new Color(0.78f, 0.84f, 0.96f) : Color.white;
+            if (GUILayout.Button("Unreviewed", EditorStyles.miniButtonLeft) && current != StoryReviewStatus.Unreviewed)
+                lists.SetStatus(asset, StoryReviewStatus.Unreviewed);
+
+            GUI.backgroundColor = current == StoryReviewStatus.Approved ? new Color(0.35f, 0.95f, 0.55f) : Color.white;
+            if (GUILayout.Button("✓ Approved", EditorStyles.miniButtonMid) && current != StoryReviewStatus.Approved)
+                lists.SetStatus(asset, StoryReviewStatus.Approved);
+
+            GUI.backgroundColor = current == StoryReviewStatus.Denied ? new Color(0.96f, 0.45f, 0.40f) : Color.white;
+            if (GUILayout.Button("✕ Denied", EditorStyles.miniButtonRight) && current != StoryReviewStatus.Denied)
+                lists.SetStatus(asset, StoryReviewStatus.Denied);
+
+            GUI.backgroundColor = oldBg;
+            if (GUILayout.Button("Lists", EditorStyles.miniButton, GUILayout.Width(44f)))
+            {
+                Selection.activeObject = lists;
+                EditorGUIUtility.PingObject(lists);
+            }
+            EditorGUILayout.EndHorizontal();
         }
 
         private static void ResetFromStarter(StoryPuzzleAsset asset)

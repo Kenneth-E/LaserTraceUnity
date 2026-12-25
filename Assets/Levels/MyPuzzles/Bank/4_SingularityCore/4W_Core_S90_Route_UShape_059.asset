@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8055a93bdcc97ff42be1165b2a98b848, type: 3}
+  m_Name: 4W_Core_S90_Route_UShape_059
+  m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
+  kind: 1
+  note: '[4W_Core | Tier S 90/100] Wing: Singularity Core (4-Spoke: Clockwork × Prism × Sleepers × GlassWedge) | Shape: UShape 9x9 | Par: 7 (turn (2,2),(2,4),(4,2),(7,2)) -> (3,4),(4,4) | Steps: 19 (rev 4)'
+  rows:
+  - '. . . . . . . . .'
+  - '. . . . . . . . .'
+  - '. . \ Sv Tbr . . . .'
+  - '. . . . X _ _ _ _'
+  - '. . a\ . X _ _ _ _'
+  - '. . . . . _ _ _ _'
+  - '. . R . . . . . .'
+  - '. . Ttr . . . . . .'
+  - '. . . E . . . . .'

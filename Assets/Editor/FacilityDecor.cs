@@ -198,12 +198,12 @@ namespace LaserTrace.EditorTools
             {
                 string n = f.name, pat = null;
                 if (n.StartsWith("Floor_M")) pat = "Mirror";
-                else if (n.StartsWith("Floor_Relay")) pat = "Relay";
-                else if (n.StartsWith("Floor_Clockwork")) pat = "Clockwork";
-                else if (n.StartsWith("Floor_Tower")) pat = "Tower";
-                else if (n.StartsWith("Floor_Vault")) pat = "Vault";
+                else if (n.StartsWith("Floor_Relay") || n.StartsWith("Floor_StarRP")) pat = "Relay";
+                else if (n.StartsWith("Floor_Clockwork") || n.StartsWith("Floor_StarRC") || n.StartsWith("Floor_StarCE")) pat = "Clockwork";
+                else if (n.StartsWith("Floor_Tower") || n.StartsWith("Floor_StarPrism") || n.StartsWith("Floor_StarCP") || n.StartsWith("Floor_StarCore")) pat = "Tower";
+                else if (n.StartsWith("Floor_Vault") || n.StartsWith("Floor_StarSouth")) pat = "Vault";
                 else if (n.StartsWith("Floor_Annex")) pat = "Annex";
-                else if (n.StartsWith("Floor_Gallery")) pat = "Gallery";
+                else if (n.StartsWith("Floor_Gallery") || n.StartsWith("Floor_StarSG") || n.StartsWith("Floor_StarEG")) pat = "Gallery";
                 if (pat == null) continue;
                 Sprite s;
                 if (!cache.TryGetValue(pat, out s)) { s = Load("Env_FloorPat_" + pat); cache[pat] = s; }

@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8055a93bdcc97ff42be1165b2a98b848, type: 3}
+  m_Name: 2W_Echo-Glass_B51_Branch_TShape_207
+  m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
+  kind: 2
+  note: '[2W_Echo-Glass | Tier B 51/100] Wing: Echoes × GlassWedge (Star-Ring Neighbor) | Shape: TShape 8x8 | Branch (4 exits @ 7/6/7/5t) -> (1,4),(2,2),(5,2),(5,3) | Steps: 10 (rev 0)'
+  rows:
+  - '_ _ _ _ . . . .'
+  - '_ _ _ _ X / . E'
+  - '. . X . . Ttl \ .'
+  - '. . \ \ / . . .'
+  - '. . | / | . Dtr .'
+  - '. . X X . . . .'
+  - '_ _ _ _ . . . .'
+  - '_ _ _ _ . . . .'

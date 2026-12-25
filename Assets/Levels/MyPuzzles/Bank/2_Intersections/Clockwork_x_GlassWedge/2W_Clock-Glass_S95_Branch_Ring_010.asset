@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8055a93bdcc97ff42be1165b2a98b848, type: 3}
+  m_Name: 2W_Clock-Glass_S95_Branch_Ring_010
+  m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
+  kind: 2
+  note: '[2W_Clock-Glass | Tier S 95/100] Wing: Clockwork × GlassWedge (Cross-Chord Bridge) | Shape: Ring 8x8 | Branch (4 exits @ 8/7/6/5t) -> (0,6),(4,5),(6,0),(7,6) | Steps: 35 (rev 7)'
+  rows:
+  - '. . . . . . X .'
+  - '. \ . . . . Ttr .'
+  - '. . Ttr . . . . .'
+  - '. Dbl . _ _ . . .'
+  - '. . . _ _ X . .'
+  - '. . . . . \ Dbl .'
+  - 'X Ttl . . . R / .'
+  - '. . . . . E X .'

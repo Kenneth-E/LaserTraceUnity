@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8055a93bdcc97ff42be1165b2a98b848, type: 3}
+  m_Name: 2W_Sleep-Glass_A72_Branch_LShape_125
+  m_EditorClassIdentifier: LaserTrace.Presentation::LaserTrace.Presentation.StoryPuzzleAsset
+  kind: 2
+  note: '[2W_Sleep-Glass | Tier A 72/100] Wing: Sleepers × GlassWedge (Cross-Chord Bridge) | Shape: LShape 8x8 | Branch (4 exits @ 7/7/6/8t) -> (0,2),(2,0),(2,7),(3,2) | Steps: 15 (rev 3)'
+  rows:
+  - '. . X . . . . .'
+  - '. . Tbr . Dbr . . .'
+  - 'X . . . a\ . . X'
+  - '. . X . \ Ttl . .'
+  - '_ _ _ _ . . . .'
+  - '_ _ _ _ . . . .'
+  - '_ _ _ _ E Ttl . .'
+  - '_ _ _ _ . . . .'
