@@ -639,146 +639,179 @@ namespace LaserTrace.EditorTools
         }
 
         /// <summary>
-        /// The Annex wing south of the Entrance: five chambers in a row going west (Sleepers, One-Way Glass, Echoes, Cog and Wedge, Mirror Garden).
-        /// Door_Gallery opens once the first Mirror set is done; each later door opens when the chamber's set is complete.
-        /// Panels inside a chamber are chain powered; the first panel of a chamber is powered by the previous chamber's capstone.
+        /// The South Gallery crossbar south of the Entrance: five chambers symmetrically balanced across x = 0 at y = -24:
+        ///   - Center (0, -24): Sleepers (S1..S4) — entered straight south from Entrance via Door_Gallery (requires Set_Mirror1).
+        ///   - West Branch: One-Way Glass (-17, -24, D1..D5) -> Mirror Garden (-34, -24, G1..G4).
+        ///   - East Branch: Echoes (+17, -24, K1..K5) -> Cog and Wedge (+34, -24, Q1..Q4).
+        /// Completing Sleepers opens both West and East gallery branches simultaneously.
         /// </summary>
         private static void BuildAnnexWing(Transform parent, Dictionary<string, StoryPuzzleAsset> assets, StoryPanel gateSource, StorySet gateSet,
             Sprite floorSprite, Sprite wallN, Sprite wallS, Sprite wallW, Sprite wallE, Sprite doorSprite, Sprite kioskSprite, Sprite cableSprite, Sprite white)
         {
-            string[][] ids =
-            {
-                new[] { "S1", "S2", "S3", "S4" },
-                new[] { "D1", "D2", "D3", "D4", "D5" },
-                new[] { "K1", "K2", "K3", "K4", "K5" },
-                new[] { "Q1", "Q2", "Q3", "Q4" },
-                new[] { "G1", "G2", "G3", "G4" }
-            };
-            string[] names = { "Sleepers", "OneWay", "Echo", "Cog", "Garden" };
-            string[] titles = { "Sleepers", "One-Way Glass", "Echoes", "Cog and Wedge", "Mirror Garden" };
-            Color[] roomTints = { StoryRooms.SleeperTint, StoryRooms.OneWayTint, StoryRooms.EchoTint, StoryRooms.CogTint, StoryRooms.GardenTint };
-            float[] centers = { -3f, -20f, -37f, -54f, -71f };
-            float[] firstX = { 0f, -15.6f, -32.6f, -50.1f, -67.1f };
-            float[] spacing = { 2.4f, 2.2f, 2.2f, 2.6f, 2.6f };
+            const float cy = -24f;
+            const float panelY = -25.5f;
+            Func<Color, Color> tintOf = c => Color.Lerp(Color.white, c, 0.4f);
 
-            // The way in from the Entrance
-            Color corrTint = Color.Lerp(Color.white, roomTints[0], 0.4f);
-            MakeFloor(parent, "Floor_GalleryCorr", new Vector2(0f, -13.25f), new Vector2(4f, 3.5f), floorSprite, corrTint);
-            MakeWall(parent, "Wall_GalleryCorr_W", new Vector2(-1.75f, -13f), new Vector2(0.6f, 2.7f), wallW);
-            MakeWall(parent, "Wall_GalleryCorr_E", new Vector2(1.75f, -13f), new Vector2(0.6f, 2.7f), wallE);
+            // Central entry corridor from Entrance (0, -11.25) down to Sleepers (0, -20)
+            MakeFloor(parent, "Floor_GalleryCorr", new Vector2(0f, -15.5f), new Vector2(4f, 9.2f), floorSprite, tintOf(StoryRooms.SleeperTint));
+            MakeWall(parent, "Wall_GalleryCorr_W", new Vector2(-1.75f, -15.5f), new Vector2(0.6f, 8.2f), wallW);
+            MakeWall(parent, "Wall_GalleryCorr_E", new Vector2(1.75f, -15.5f), new Vector2(0.6f, 8.2f), wallE);
             StoryDoor gate = MakeDoor(parent, "Door_Gallery", new Vector2(0f, -11.25f), new Vector2(3f, 0.6f), null, doorSprite);
             gate.requiresSets = new[] { gateSet };
 
-            StoryPanel previous = null;
-            for (int n = 0; n < ids.Length; n++)
+            // Helper to build one 12x8 gallery chamber at (cx, -24) with configurable N/S/W/E doorway gaps (width 3.0)
+            Action<string, float, Color, bool, float?, bool, bool> buildChamberShell = (tag, cx, rawTint, gapNorth, southGapX, gapWest, gapEast) =>
             {
-                float c = centers[n];
-                Color tint = Color.Lerp(Color.white, roomTints[n], 0.4f);
-                string tag = names[n];
-                MakeFloor(parent, "Floor_Gallery" + tag, new Vector2(c, -19f), new Vector2(12f, 8f), floorSprite, tint);
-                MakePointLight(parent, "Light_Gallery" + tag, new Vector2(c, -19f), 8f, 0.85f, roomTints[n], false);
+                MakeFloor(parent, "Floor_Gallery" + tag, new Vector2(cx, cy), new Vector2(12f, 8f), floorSprite, tintOf(rawTint));
+                MakePointLight(parent, "Light_Gallery" + tag, new Vector2(cx, cy), 8f, 0.85f, rawTint, false);
 
-                // North wall (the first chamber has a gap for the way in), south wall
-                if (n == 0)
+                // North wall (y = -19.75)
+                if (gapNorth)
                 {
-                    MakeWall(parent, "Wall_Gallery" + tag + "_NW", new Vector2(c - 2.375f, -14.75f), new Vector2(7.75f, 0.8f), wallN);
-                    MakeWall(parent, "Wall_Gallery" + tag + "_NE", new Vector2(2.375f, -14.75f), new Vector2(1.75f, 0.8f), wallN);
+                    MakeWall(parent, "Wall_Gallery" + tag + "_NW", new Vector2(cx - 3.875f, -19.75f), new Vector2(4.75f, 0.8f), wallN);
+                    MakeWall(parent, "Wall_Gallery" + tag + "_NE", new Vector2(cx + 3.875f, -19.75f), new Vector2(4.75f, 0.8f), wallN);
                 }
                 else
                 {
-                    MakeWall(parent, "Wall_Gallery" + tag + "_N", new Vector2(c, -14.75f), new Vector2(12.5f, 0.8f), wallN);
+                    MakeWall(parent, "Wall_Gallery" + tag + "_N", new Vector2(cx, -19.75f), new Vector2(12.5f, 0.8f), wallN);
                 }
-                // South wall: chambers 0..3 open south doorways into the Sinking Star pairwise intersection lattice; chamber 4 is solid.
-                if (n == 0)
+
+                // South wall (y = -28.25), optional 3.0-wide gap centered at southGapX
+                if (southGapX.HasValue)
                 {
-                    // Gap at x = -6.5 ([-8.0, -5.0]) -> Sleepers x Glass
-                    MakeWall(parent, "Wall_Gallery" + tag + "_S_W", new Vector2(-8.625f, -23.25f), new Vector2(1.25f, 0.8f), wallS);
-                    MakeWall(parent, "Wall_Gallery" + tag + "_S_E", new Vector2(-0.875f, -23.25f), new Vector2(8.25f, 0.8f), wallS);
-                }
-                else if (n == 1)
-                {
-                    // Two gaps: x = -23.5 ([-25, -22] -> Echoes x Glass) and x = -16.5 ([-18, -15] -> Sleepers x Glass)
-                    MakeWall(parent, "Wall_Gallery" + tag + "_S_W", new Vector2(-25.625f, -23.25f), new Vector2(1.25f, 0.8f), wallS);
-                    MakeWall(parent, "Wall_Gallery" + tag + "_S_M", new Vector2(-20.0f, -23.25f), new Vector2(4.0f, 0.8f), wallS);
-                    MakeWall(parent, "Wall_Gallery" + tag + "_S_E", new Vector2(-14.375f, -23.25f), new Vector2(1.25f, 0.8f), wallS);
-                }
-                else if (n == 2)
-                {
-                    // Two gaps: x = -40.5 ([-42, -39] -> Clockwork x Echoes) and x = -33.5 ([-35, -32] -> Echoes x Glass)
-                    MakeWall(parent, "Wall_Gallery" + tag + "_S_W", new Vector2(-42.625f, -23.25f), new Vector2(1.25f, 0.8f), wallS);
-                    MakeWall(parent, "Wall_Gallery" + tag + "_S_M", new Vector2(-37.0f, -23.25f), new Vector2(4.0f, 0.8f), wallS);
-                    MakeWall(parent, "Wall_Gallery" + tag + "_S_E", new Vector2(-31.375f, -23.25f), new Vector2(1.25f, 0.8f), wallS);
-                }
-                else if (n == 3)
-                {
-                    // Gap at x = -50.5 ([-52, -49] -> Clockwork x Echoes)
-                    MakeWall(parent, "Wall_Gallery" + tag + "_S_W", new Vector2(-56.125f, -23.25f), new Vector2(8.25f, 0.8f), wallS);
-                    MakeWall(parent, "Wall_Gallery" + tag + "_S_E", new Vector2(-48.375f, -23.25f), new Vector2(1.25f, 0.8f), wallS);
+                    float gx = southGapX.Value;
+                    float leftMin = cx - 6.25f;
+                    float leftMax = gx - 1.5f;
+                    float rightMin = gx + 1.5f;
+                    float rightMax = cx + 6.25f;
+                    if (leftMax > leftMin)
+                        MakeWall(parent, "Wall_Gallery" + tag + "_S_W", new Vector2((leftMin + leftMax) * 0.5f, -28.25f), new Vector2(leftMax - leftMin, 0.8f), wallS);
+                    if (rightMax > rightMin)
+                        MakeWall(parent, "Wall_Gallery" + tag + "_S_E", new Vector2((rightMin + rightMax) * 0.5f, -28.25f), new Vector2(rightMax - rightMin, 0.8f), wallS);
                 }
                 else
                 {
-                    MakeWall(parent, "Wall_Gallery" + tag + "_S", new Vector2(c, -23.25f), new Vector2(12.5f, 0.8f), wallS);
+                    MakeWall(parent, "Wall_Gallery" + tag + "_S", new Vector2(cx, -28.25f), new Vector2(12.5f, 0.8f), wallS);
                 }
 
-                // East wall: solid for the first chamber, otherwise a gap (y -19.5 .. -16.5) for the corridor from the previous chamber
-                float eastX = c + 6.25f;
-                if (n == 0)
+                // West wall (cx - 6.25), optional doorway at y = -24 ([-25.5 .. -22.5])
+                float wx = cx - 6.25f;
+                if (gapWest)
                 {
-                    MakeWall(parent, "Wall_Gallery" + tag + "_E", new Vector2(eastX, -19f), new Vector2(0.8f, 9.3f), wallE);
+                    MakeWall(parent, "Wall_Gallery" + tag + "_WN", new Vector2(wx, -21.075f), new Vector2(0.8f, 2.85f), wallW);
+                    MakeWall(parent, "Wall_Gallery" + tag + "_WS", new Vector2(wx, -26.925f), new Vector2(0.8f, 2.85f), wallW);
                 }
                 else
                 {
-                    MakeWall(parent, "Wall_Gallery" + tag + "_EN", new Vector2(eastX, -15.425f), new Vector2(0.8f, 2.15f), wallE);
-                    MakeWall(parent, "Wall_Gallery" + tag + "_ES", new Vector2(eastX, -21.575f), new Vector2(0.8f, 4.15f), wallE);
+                    MakeWall(parent, "Wall_Gallery" + tag + "_W", new Vector2(wx, cy), new Vector2(0.8f, 9.3f), wallW);
                 }
 
-                // West wall: solid for the last chamber, otherwise a door in the gap
-                float westX = c - 6.25f;
-                if (n == ids.Length - 1)
+                // East wall (cx + 6.25), optional doorway at y = -24 ([-25.5 .. -22.5])
+                float ex = cx + 6.25f;
+                if (gapEast)
                 {
-                    MakeWall(parent, "Wall_Gallery" + tag + "_W", new Vector2(westX, -19f), new Vector2(0.8f, 9.3f), wallW);
+                    MakeWall(parent, "Wall_Gallery" + tag + "_EN", new Vector2(ex, -21.075f), new Vector2(0.8f, 2.85f), wallE);
+                    MakeWall(parent, "Wall_Gallery" + tag + "_ES", new Vector2(ex, -26.925f), new Vector2(0.8f, 2.85f), wallE);
                 }
                 else
                 {
-                    MakeWall(parent, "Wall_Gallery" + tag + "_WN", new Vector2(westX, -15.425f), new Vector2(0.8f, 2.15f), wallW);
-                    MakeWall(parent, "Wall_Gallery" + tag + "_WS", new Vector2(westX, -21.575f), new Vector2(0.8f, 4.15f), wallW);
-                    float cx = c - 8.5f;
-                    MakeFloor(parent, "Floor_GalleryCorr" + (n + 1), new Vector2(cx, -18f), new Vector2(5f, 4f), floorSprite, Color.Lerp(Color.white, roomTints[n + 1], 0.4f));
-                    MakeWall(parent, "Wall_GalleryCorr" + (n + 1) + "_N", new Vector2(cx, -16.2f), new Vector2(4.5f, 0.6f), wallN);
-                    MakeWall(parent, "Wall_GalleryCorr" + (n + 1) + "_S", new Vector2(cx, -19.8f), new Vector2(4.5f, 0.6f), wallS);
+                    MakeWall(parent, "Wall_Gallery" + tag + "_E", new Vector2(ex, cy), new Vector2(0.8f, 9.3f), wallE);
                 }
+            };
 
-                // Panels in a row, chain powered
-                var panels = new StoryPanel[ids[n].Length];
-                var xs = new float[panels.Length];
-                for (int i = 0; i < panels.Length; i++)
-                {
-                    xs[i] = firstX[n] - i * spacing[n];
-                    StoryPanel[] power = i > 0 ? new[] { panels[i - 1] } : (previous != null ? new[] { previous } : null);
-                    panels[i] = MakePanel(parent, ids[n][i], "ANNEX", new Vector2(xs[i], -20.5f), assets[ids[n][i]], power, kioskSprite, white);
-                }
-                if (n == 0) panels[0].poweredBySets = new[] { gateSet };
-                MakeSet(parent, "Set_Gallery" + tag, titles[n], panels, new Vector2(c - (panels.Length - 1) * 0.21f, -15.55f), roomTints[n], white);
+            Action<string, float, Color> buildHorizCorr = (name, corrX, rawTint) =>
+            {
+                MakeFloor(parent, name, new Vector2(corrX, cy), new Vector2(5.2f, 4f), floorSprite, tintOf(rawTint));
+                MakeWall(parent, name + "_N", new Vector2(corrX, cy + 1.8f), new Vector2(4.5f, 0.6f), wallN);
+                MakeWall(parent, name + "_S", new Vector2(corrX, cy - 1.8f), new Vector2(4.5f, 0.6f), wallS);
+            };
 
-                // Cables: feed into the first panel, then along the row
-                if (n == 0)
-                    MakeCable(parent, "Cable_Gallery_In", gateSource, new[] { new Vector2(0f, -11.25f), new Vector2(0f, -20.5f) }, cableSprite);
-                else
-                {
-                    float prevDoorX = centers[n - 1] - 6.25f;
-                    MakeCable(parent, "Cable_Gallery" + tag + "_In", previous, new[] { new Vector2(prevDoorX, -18f), new Vector2(xs[0], -18f), new Vector2(xs[0], -20.5f) }, cableSprite);
-                }
-                for (int i = 0; i + 1 < panels.Length; i++)
-                    MakeCable(parent, "Cable_" + ids[n][i] + "_" + ids[n][i + 1], panels[i], new[] { new Vector2(xs[i], -20.5f), new Vector2(xs[i + 1], -20.5f) }, cableSprite);
+            // 1. Center Chamber: Sleepers (0, -24) — gaps N (Entrance), W (One-Way Glass), E (Echoes), S at x=0 (Echoes x Glass)
+            buildChamberShell("Sleepers", 0f, StoryRooms.SleeperTint, true, 0f, true, true);
+            string[] sIds = { "S1", "S2", "S3", "S4" };
+            float[] sXs = { -3.6f, -1.2f, 1.2f, 3.6f };
+            var sPanels = new StoryPanel[4];
+            for (int i = 0; i < 4; i++)
+                sPanels[i] = MakePanel(parent, sIds[i], "ANNEX", new Vector2(sXs[i], panelY), assets[sIds[i]], i > 0 ? new[] { sPanels[i - 1] } : null, kioskSprite, white);
+            sPanels[0].poweredBySets = new[] { gateSet };
+            MakeSet(parent, "Set_GallerySleepers", "Sleepers", sPanels, new Vector2(-3.8f, -20.55f), StoryRooms.SleeperTint, white);
+            MakeCable(parent, "Cable_Gallery_In", gateSource, new[] { new Vector2(0f, -11.25f), new Vector2(0f, -23.2f), new Vector2(-3.6f, -23.2f), new Vector2(-3.6f, panelY) }, cableSprite);
+            for (int i = 0; i < 3; i++)
+                MakeCable(parent, "Cable_" + sIds[i] + "_" + sIds[i + 1], sPanels[i], new[] { new Vector2(sXs[i], panelY), new Vector2(sXs[i + 1], panelY) }, cableSprite);
 
-                StoryPanel last = panels[panels.Length - 1];
-                if (n < ids.Length - 1)
-                {
-                    MakeCable(parent, "Cable_" + last.panelId + "_Door", last, new[] { new Vector2(xs[xs.Length - 1], -20.5f), new Vector2(xs[xs.Length - 1], -18f), new Vector2(westX, -18f) }, cableSprite);
-                    MakeDoor(parent, "Door_Gallery_" + tag, new Vector2(westX, -18f), new Vector2(0.6f, 3f), panels, doorSprite);
-                }
-                previous = last;
+            // Doors & corridors branching symmetrically West and East out of Sleepers
+            buildHorizCorr("Floor_GalleryCorr1", -8.5f, StoryRooms.OneWayTint);
+            buildHorizCorr("Floor_GalleryCorr3", 8.5f, StoryRooms.EchoTint);
+            MakeDoor(parent, "Door_Gallery_Sleepers", new Vector2(-6.25f, cy), new Vector2(0.6f, 3f), sPanels, doorSprite);
+            MakeDoor(parent, "Door_Gallery_SleepersE", new Vector2(6.25f, cy), new Vector2(0.6f, 3f), sPanels, doorSprite);
+            MakeCable(parent, "Cable_S4_DoorW", sPanels[3], new[] { new Vector2(3.6f, panelY), new Vector2(3.6f, -23.8f), new Vector2(-6.25f, -23.8f) }, cableSprite);
+            MakeCable(parent, "Cable_S4_DoorE", sPanels[3], new[] { new Vector2(3.6f, panelY), new Vector2(3.6f, cy), new Vector2(6.25f, cy) }, cableSprite);
+
+            // 2. Inner-West Chamber: One-Way Glass (-17, -24) — gaps E (from Sleepers), W (to Garden), S at x=-18.5 (Sleepers x Glass)
+            buildChamberShell("OneWay", -17f, StoryRooms.OneWayTint, false, -18.5f, true, true);
+            string[] dIds = { "D1", "D2", "D3", "D4", "D5" };
+            var dPanels = new StoryPanel[5];
+            var dXs = new float[5];
+            for (int i = 0; i < 5; i++)
+            {
+                dXs[i] = -12.6f - i * 2.2f;
+                dPanels[i] = MakePanel(parent, dIds[i], "ANNEX", new Vector2(dXs[i], panelY), assets[dIds[i]], new[] { i > 0 ? dPanels[i - 1] : sPanels[3] }, kioskSprite, white);
             }
+            MakeSet(parent, "Set_GalleryOneWay", "One-Way Glass", dPanels, new Vector2(-17.84f, -20.55f), StoryRooms.OneWayTint, white);
+            MakeCable(parent, "Cable_GalleryOneWay_In", sPanels[3], new[] { new Vector2(-6.25f, cy), new Vector2(dXs[0], cy), new Vector2(dXs[0], panelY) }, cableSprite);
+            for (int i = 0; i < 4; i++)
+                MakeCable(parent, "Cable_" + dIds[i] + "_" + dIds[i + 1], dPanels[i], new[] { new Vector2(dXs[i], panelY), new Vector2(dXs[i + 1], panelY) }, cableSprite);
+            buildHorizCorr("Floor_GalleryCorr2", -25.5f, StoryRooms.GardenTint);
+            MakeDoor(parent, "Door_Gallery_OneWay", new Vector2(-23.25f, cy), new Vector2(0.6f, 3f), dPanels, doorSprite);
+            MakeCable(parent, "Cable_D5_Door", dPanels[4], new[] { new Vector2(dXs[4], panelY), new Vector2(dXs[4], cy), new Vector2(-23.25f, cy) }, cableSprite);
+
+            // 3. Outer-West Chamber: Mirror Garden (-34, -24) — gap E (from One-Way Glass)
+            buildChamberShell("Garden", -34f, StoryRooms.GardenTint, false, null, false, true);
+            string[] gIds = { "G1", "G2", "G3", "G4" };
+            var gPanels = new StoryPanel[4];
+            var gXs = new float[4];
+            for (int i = 0; i < 4; i++)
+            {
+                gXs[i] = -30.1f - i * 2.6f;
+                gPanels[i] = MakePanel(parent, gIds[i], "ANNEX", new Vector2(gXs[i], panelY), assets[gIds[i]], new[] { i > 0 ? gPanels[i - 1] : dPanels[4] }, kioskSprite, white);
+            }
+            MakeSet(parent, "Set_GalleryGarden", "Mirror Garden", gPanels, new Vector2(-34.63f, -20.55f), StoryRooms.GardenTint, white);
+            MakeCable(parent, "Cable_GalleryGarden_In", dPanels[4], new[] { new Vector2(-23.25f, cy), new Vector2(gXs[0], cy), new Vector2(gXs[0], panelY) }, cableSprite);
+            for (int i = 0; i < 3; i++)
+                MakeCable(parent, "Cable_" + gIds[i] + "_" + gIds[i + 1], gPanels[i], new[] { new Vector2(gXs[i], panelY), new Vector2(gXs[i + 1], panelY) }, cableSprite);
+
+            // 4. Inner-East Chamber: Echoes (+17, -24) — mirror image of One-Way Glass! Gaps W (from Sleepers), E (to Cog), S at x=+18.5 (Clockwork x Echoes)
+            buildChamberShell("Echo", 17f, StoryRooms.EchoTint, false, 18.5f, true, true);
+            string[] kIds = { "K1", "K2", "K3", "K4", "K5" };
+            var kPanels = new StoryPanel[5];
+            var kXs = new float[5];
+            for (int i = 0; i < 5; i++)
+            {
+                kXs[i] = 12.6f + i * 2.2f;
+                kPanels[i] = MakePanel(parent, kIds[i], "ANNEX", new Vector2(kXs[i], panelY), assets[kIds[i]], new[] { i > 0 ? kPanels[i - 1] : sPanels[3] }, kioskSprite, white);
+            }
+            MakeSet(parent, "Set_GalleryEcho", "Echoes", kPanels, new Vector2(16.16f, -20.55f), StoryRooms.EchoTint, white);
+            MakeCable(parent, "Cable_GalleryEcho_In", sPanels[3], new[] { new Vector2(6.25f, cy), new Vector2(kXs[0], cy), new Vector2(kXs[0], panelY) }, cableSprite);
+            for (int i = 0; i < 4; i++)
+                MakeCable(parent, "Cable_" + kIds[i] + "_" + kIds[i + 1], kPanels[i], new[] { new Vector2(kXs[i], panelY), new Vector2(kXs[i + 1], panelY) }, cableSprite);
+            buildHorizCorr("Floor_GalleryCorr4", 25.5f, StoryRooms.CogTint);
+            MakeDoor(parent, "Door_Gallery_Echo", new Vector2(23.25f, cy), new Vector2(0.6f, 3f), kPanels, doorSprite);
+            MakeCable(parent, "Cable_K5_Door", kPanels[4], new[] { new Vector2(kXs[4], panelY), new Vector2(kXs[4], cy), new Vector2(23.25f, cy) }, cableSprite);
+
+            // 5. Outer-East Chamber: Cog and Wedge (+34, -24) — mirror image of Mirror Garden! Gap W (from Echoes)
+            buildChamberShell("Cog", 34f, StoryRooms.CogTint, false, null, true, false);
+            string[] qIds = { "Q1", "Q2", "Q3", "Q4" };
+            var qPanels = new StoryPanel[4];
+            var qXs = new float[4];
+            for (int i = 0; i < 4; i++)
+            {
+                qXs[i] = 30.1f + i * 2.6f;
+                qPanels[i] = MakePanel(parent, qIds[i], "ANNEX", new Vector2(qXs[i], panelY), assets[qIds[i]], new[] { i > 0 ? qPanels[i - 1] : kPanels[4] }, kioskSprite, white);
+            }
+            MakeSet(parent, "Set_GalleryCog", "Cog and Wedge", qPanels, new Vector2(33.37f, -20.55f), StoryRooms.CogTint, white);
+            MakeCable(parent, "Cable_GalleryCog_In", kPanels[4], new[] { new Vector2(23.25f, cy), new Vector2(qXs[0], cy), new Vector2(qXs[0], panelY) }, cableSprite);
+            for (int i = 0; i < 3; i++)
+                MakeCable(parent, "Cable_" + qIds[i] + "_" + qIds[i + 1], qPanels[i], new[] { new Vector2(qXs[i], panelY), new Vector2(qXs[i + 1], panelY) }, cableSprite);
         }
 
         private static StoryPuzzleAsset LoadBankPuzzle(string assetPath)
@@ -789,11 +822,18 @@ namespace LaserTrace.EditorTools
         }
 
         /// <summary>
-        /// Physical "Order of the Sinking Star" intersecting rooms:
-        /// 1. East Star Ring: Pure Prism Spoke (16,25), pairwise AND-gated intersections (Clockwork x Prism, Relay x Prism, Relay x Clockwork),
-        ///    and the 3/4/5-way Singularity Core Sanctum (46,17.75).
-        /// 2. South Gallery Lattice: pairwise AND-gated intersections bridging adjacent Gallery wings (Sleepers x Glass, Echoes x Glass,
-        ///    Clockwork x Echoes) converging south into the 3-Way South Confluence (-28.5,-44).
+        /// Symmetrical physical "Order of the Sinking Star" intersecting rooms:
+        /// 1. North Crown & East Wing Extension (mirroring Mirror Hall & framing Prism Tower):
+        ///    - North-East Crown (+17, 22): Pure Prism Spoke (XP1..XP3)
+        ///    - North-West Crown (-17, 22): Clockwork x Prism (XCP1..XCP3)
+        ///    - East Inner (+29, 6): Relay x Clockwork (XRC1..XRC3, mirroring Mirror 2 at -29, 6)
+        ///    - East Outer (+42, 6): Relay x Prism (XRP1..XRP3, mirroring Mirror 3 at -42, 6)
+        ///    - North Apex (0, 38): Singularity Core Sanctum (XC1..XC4, centered above Prism Tower)
+        /// 2. South Gallery Lattice (symmetrically centered below the 5-chamber South Gallery):
+        ///    - South-West (-18.5, -36.5): Sleepers x Glass (SG1..SG3)
+        ///    - South-Center (0, -36.5): Echoes x Glass (EG1..EG3)
+        ///    - South-East (+18.5, -36.5): Clockwork x Echoes (CE1..CE3)
+        ///    - South Apex (0, -48.5): South 3-Way Confluence (ST1..ST3)
         /// </summary>
         private static void BuildSinkingStarWings(Transform parent, StorySet setRelay, StorySet setClock,
             StoryPanel r4, StoryPanel c4, StoryPanel p4,
@@ -802,7 +842,6 @@ namespace LaserTrace.EditorTools
         {
             Func<Color, Color> floorTint = c => Color.Lerp(Color.white, c, 0.42f);
 
-            // Look up Gallery sets & capstones created by BuildAnnexWing so we can wire dual-cable AND gates cleanly.
             var setsByName = new Dictionary<string, StorySet>(StringComparer.Ordinal);
             foreach (StorySet s in parent.GetComponentsInChildren<StorySet>(true)) setsByName[s.name] = s;
             var panelsById = new Dictionary<string, StoryPanel>(StringComparer.Ordinal);
@@ -818,309 +857,308 @@ namespace LaserTrace.EditorTools
             StoryPanel q4 = panelsById["Q4"];
 
             // ================================================================
-            // CLUSTER 1: EAST STAR RING & SINGULARITY CORE SANCTUM
+            // CLUSTER 1: NORTH CROWN & SYMMETRICAL EAST ARM
             // ================================================================
 
-            // ---- 1A. Pure Prism Spoke (16, 25), 10x10 [x: 11..21, y: 20..30]
-            MakeFloor(parent, "Floor_StarPrismCorrW", new Vector2(8.625f, 25f), new Vector2(5.25f, 4f), floorSprite, floorTint(StoryRooms.PrismSpokeTint));
-            MakeWall(parent, "Wall_StarPrismCorrW_N", new Vector2(8.5f, 26.8f), new Vector2(4.5f, 0.6f), wallN);
-            MakeWall(parent, "Wall_StarPrismCorrW_S", new Vector2(8.5f, 23.2f), new Vector2(4.5f, 0.6f), wallS);
-            StoryDoor dPrismTower = MakeDoor(parent, "Door_Star_PrismFromTower", new Vector2(8.6f, 25f), new Vector2(0.6f, 3f), null, doorSprite);
+            // ---- 1A. Pure Prism Spoke (+17, 22), 10x10 [x: 12..22, y: 17..27] (NE of Prism Tower, N of Relay)
+            MakeFloor(parent, "Floor_StarPrismCorrW", new Vector2(9f, 22f), new Vector2(6.4f, 4f), floorSprite, floorTint(StoryRooms.PrismSpokeTint));
+            MakeWall(parent, "Wall_StarPrismCorrW_N", new Vector2(9f, 23.8f), new Vector2(5.4f, 0.6f), wallN);
+            MakeWall(parent, "Wall_StarPrismCorrW_S", new Vector2(9f, 20.2f), new Vector2(5.4f, 0.6f), wallS);
+            StoryDoor dPrismTower = MakeDoor(parent, "Door_Star_PrismFromTower", new Vector2(9f, 22f), new Vector2(0.6f, 3f), null, doorSprite);
             dPrismTower.requiresSets = new[] { setRelay };
 
-            MakeFloor(parent, "Floor_StarPrismCorrS", new Vector2(16f, 18.125f), new Vector2(4f, 4.25f), floorSprite, floorTint(StoryRooms.PrismSpokeTint));
-            MakeWall(parent, "Wall_StarPrismCorrS_W", new Vector2(14.2f, 18.125f), new Vector2(0.6f, 3.75f), wallW);
-            MakeWall(parent, "Wall_StarPrismCorrS_E", new Vector2(17.8f, 18.125f), new Vector2(0.6f, 3.75f), wallE);
-            StoryDoor dPrismRelay = MakeDoor(parent, "Door_Star_PrismFromRelay", new Vector2(16f, 18.125f), new Vector2(3f, 0.6f), null, doorSprite);
+            MakeFloor(parent, "Floor_StarPrismCorrS", new Vector2(16f, 16.5f), new Vector2(4f, 2.2f), floorSprite, floorTint(StoryRooms.PrismSpokeTint));
+            MakeWall(parent, "Wall_StarPrismCorrS_W", new Vector2(14.2f, 16.5f), new Vector2(0.6f, 1.4f), wallW);
+            MakeWall(parent, "Wall_StarPrismCorrS_E", new Vector2(17.8f, 16.5f), new Vector2(0.6f, 1.4f), wallE);
+            StoryDoor dPrismRelay = MakeDoor(parent, "Door_Star_PrismFromRelay", new Vector2(16f, 16.5f), new Vector2(3f, 0.6f), null, doorSprite);
             dPrismRelay.requiresSets = new[] { setRelay };
 
-            MakeFloor(parent, "Floor_StarPrism", new Vector2(16f, 25f), new Vector2(10f, 10f), floorSprite, floorTint(StoryRooms.PrismSpokeTint));
-            MakePointLight(parent, "Light_StarPrism", new Vector2(16f, 25f), 8f, 0.95f, StoryRooms.PrismSpokeTint, false);
-            MakeWall(parent, "Wall_StarPrism_N", new Vector2(16f, 30.25f), new Vector2(10.5f, 0.8f), wallN);
-            MakeWall(parent, "Wall_StarPrism_SW", new Vector2(12.625f, 19.75f), new Vector2(3.75f, 0.8f), wallS);
-            MakeWall(parent, "Wall_StarPrism_SE", new Vector2(19.375f, 19.75f), new Vector2(3.75f, 0.8f), wallS);
-            MakeWall(parent, "Wall_StarPrism_WN", new Vector2(10.75f, 28.375f), new Vector2(0.8f, 3.75f), wallW);
-            MakeWall(parent, "Wall_StarPrism_WS", new Vector2(10.75f, 21.625f), new Vector2(0.8f, 3.75f), wallW);
-            // East wall gaps: y = 28.0 ([26.8, 29.2] -> Clockwork x Prism) and y = 22.4 ([21.2, 23.6] -> Relay x Prism)
-            MakeWall(parent, "Wall_StarPrism_E_Top", new Vector2(21.25f, 29.725f), new Vector2(0.8f, 1.05f), wallE);
-            MakeWall(parent, "Wall_StarPrism_E_Mid", new Vector2(21.25f, 25.2f), new Vector2(0.8f, 3.2f), wallE);
-            MakeWall(parent, "Wall_StarPrism_E_Bot", new Vector2(21.25f, 20.475f), new Vector2(0.8f, 1.45f), wallE);
+            MakeFloor(parent, "Floor_StarPrism", new Vector2(17f, 22f), new Vector2(10f, 10f), floorSprite, floorTint(StoryRooms.PrismSpokeTint));
+            MakePointLight(parent, "Light_StarPrism", new Vector2(17f, 22f), 8f, 0.95f, StoryRooms.PrismSpokeTint, false);
+            MakeWall(parent, "Wall_StarPrism_N", new Vector2(17f, 27.25f), new Vector2(10.5f, 0.8f), wallN);
+            MakeWall(parent, "Wall_StarPrism_SW", new Vector2(13.125f, 16.75f), new Vector2(2.75f, 0.8f), wallS);
+            MakeWall(parent, "Wall_StarPrism_SE", new Vector2(19.875f, 16.75f), new Vector2(4.75f, 0.8f), wallS);
+            MakeWall(parent, "Wall_StarPrism_WN", new Vector2(11.75f, 25.375f), new Vector2(0.8f, 3.75f), wallW);
+            MakeWall(parent, "Wall_StarPrism_WS", new Vector2(11.75f, 18.625f), new Vector2(0.8f, 3.75f), wallW);
+            MakeWall(parent, "Wall_StarPrism_E", new Vector2(22.25f, 22f), new Vector2(0.8f, 10.8f), wallE);
 
-            StoryPanel xp1 = MakePanel(parent, "XP1", "PRISM SPOKE", new Vector2(13.4f, 22.8f),
+            StoryPanel xp1 = MakePanel(parent, "XP1", "PRISM SPOKE", new Vector2(14.5f, 19.5f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/1_PureSpokes/Prism/1W_Prism_A65_Predict_Notch_148.asset"), null, kioskSprite, white);
             xp1.poweredBySets = new[] { setRelay };
-            StoryPanel xp2 = MakePanel(parent, "XP2", "PRISM SPOKE", new Vector2(13.4f, 27.2f),
+            StoryPanel xp2 = MakePanel(parent, "XP2", "PRISM SPOKE", new Vector2(14.5f, 24.5f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/1_PureSpokes/Prism/1W_Prism_A73_Route_Cross_147.asset"), new[] { xp1 }, kioskSprite, white);
-            StoryPanel xp3 = MakePanel(parent, "XP3", "PRISM SPOKE", new Vector2(18.4f, 25.0f),
+            StoryPanel xp3 = MakePanel(parent, "XP3", "PRISM SPOKE", new Vector2(19.5f, 22.0f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/1_PureSpokes/Prism/1W_Prism_A74_Route_TShape_149.asset"), new[] { xp2 }, kioskSprite, white);
-            StorySet setStarPrism = MakeSet(parent, "Set_StarPrism", "Prism Spoke", new[] { xp1, xp2, xp3 }, new Vector2(15.58f, 29.45f), StoryRooms.PrismSpokeTint, white);
+            StorySet setStarPrism = MakeSet(parent, "Set_StarPrism", "Prism Spoke", new[] { xp1, xp2, xp3 }, new Vector2(16.58f, 26.45f), StoryRooms.PrismSpokeTint, white);
 
-            MakeCable(parent, "Cable_R4_XP1", r4, new[] { new Vector2(13.2f, 7.4f), new Vector2(16f, 7.4f), new Vector2(16f, 22.8f), new Vector2(13.4f, 22.8f) }, cableSprite);
-            MakeCable(parent, "Cable_P4_PrismDoor", p4, new[] { new Vector2(-3.5f, 23f), new Vector2(5.8f, 23f), new Vector2(5.8f, 25f), new Vector2(8.6f, 25f) }, cableSprite);
-            MakeCable(parent, "Cable_XP1_XP2", xp1, new[] { new Vector2(13.4f, 22.8f), new Vector2(13.4f, 27.2f) }, cableSprite);
-            MakeCable(parent, "Cable_XP2_XP3", xp2, new[] { new Vector2(13.4f, 27.2f), new Vector2(18.4f, 27.2f), new Vector2(18.4f, 25.0f) }, cableSprite);
+            MakeCable(parent, "Cable_R4_XP1", r4, new[] { new Vector2(13.2f, 7.4f), new Vector2(16f, 7.4f), new Vector2(16f, 19.5f), new Vector2(14.5f, 19.5f) }, cableSprite);
+            MakeCable(parent, "Cable_P4_PrismDoor", p4, new[] { new Vector2(-3.5f, 23f), new Vector2(5.8f, 23f), new Vector2(5.8f, 22f), new Vector2(9f, 22f) }, cableSprite);
+            MakeCable(parent, "Cable_XP1_XP2", xp1, new[] { new Vector2(14.5f, 19.5f), new Vector2(14.5f, 24.5f) }, cableSprite);
+            MakeCable(parent, "Cable_XP2_XP3", xp2, new[] { new Vector2(14.5f, 24.5f), new Vector2(19.5f, 24.5f), new Vector2(19.5f, 22.0f) }, cableSprite);
 
-            // ---- 1B. Clockwork x Prism Intersection (31, 30.5), 10x9 [x: 26..36, y: 26..35]
-            MakeFloor(parent, "Floor_StarCPCorr", new Vector2(23.625f, 28f), new Vector2(5.25f, 3.4f), floorSprite, floorTint(StoryRooms.ClockPrismTint));
-            MakeWall(parent, "Wall_StarCPCorr_N", new Vector2(23.625f, 29.5f), new Vector2(4.75f, 0.6f), wallN);
-            MakeWall(parent, "Wall_StarCPCorr_S", new Vector2(23.625f, 26.5f), new Vector2(4.75f, 0.6f), wallS);
-            StoryDoor dStarCP = MakeDoor(parent, "Door_Star_CP", new Vector2(23.6f, 28f), new Vector2(0.6f, 2.4f), null, doorSprite);
+            // ---- 1B. Clockwork x Prism Intersection (-17, 22), 10x10 [x: -22..-12, y: 17..27] (Exact NW mirror of Pure Prism Spoke!)
+            MakeFloor(parent, "Floor_StarCPCorr", new Vector2(-9f, 22f), new Vector2(6.4f, 4f), floorSprite, floorTint(StoryRooms.ClockPrismTint));
+            MakeWall(parent, "Wall_StarCPCorr_N", new Vector2(-9f, 23.8f), new Vector2(5.4f, 0.6f), wallN);
+            MakeWall(parent, "Wall_StarCPCorr_S", new Vector2(-9f, 20.2f), new Vector2(5.4f, 0.6f), wallS);
+            StoryDoor dStarCP = MakeDoor(parent, "Door_Star_CP", new Vector2(-9f, 22f), new Vector2(0.6f, 3f), null, doorSprite);
             dStarCP.requiresSets = new[] { setStarPrism, setClock };
 
-            MakeFloor(parent, "Floor_StarCP", new Vector2(31f, 30.5f), new Vector2(10f, 9f), floorSprite, floorTint(StoryRooms.ClockPrismTint));
-            MakePointLight(parent, "Light_StarCP", new Vector2(31f, 30.5f), 7.5f, 0.9f, StoryRooms.ClockPrismTint, false);
-            MakeWall(parent, "Wall_StarCP_N", new Vector2(31f, 35.25f), new Vector2(10.5f, 0.8f), wallN);
-            MakeWall(parent, "Wall_StarCP_S", new Vector2(31f, 25.75f), new Vector2(10.5f, 0.8f), wallS);
-            MakeWall(parent, "Wall_StarCP_E", new Vector2(36.25f, 30.5f), new Vector2(0.8f, 9.5f), wallE);
-            MakeWall(parent, "Wall_StarCP_WN", new Vector2(25.75f, 32.225f), new Vector2(0.8f, 6.05f), wallW);
-            MakeWall(parent, "Wall_StarCP_WS", new Vector2(25.75f, 26.275f), new Vector2(0.8f, 1.05f), wallW);
+            MakeFloor(parent, "Floor_StarCP", new Vector2(-17f, 22f), new Vector2(10f, 10f), floorSprite, floorTint(StoryRooms.ClockPrismTint));
+            MakePointLight(parent, "Light_StarCP", new Vector2(-17f, 22f), 8f, 0.9f, StoryRooms.ClockPrismTint, false);
+            MakeWall(parent, "Wall_StarCP_N", new Vector2(-17f, 27.25f), new Vector2(10.5f, 0.8f), wallN);
+            MakeWall(parent, "Wall_StarCP_S", new Vector2(-17f, 16.75f), new Vector2(10.5f, 0.8f), wallS);
+            MakeWall(parent, "Wall_StarCP_W", new Vector2(-22.25f, 22f), new Vector2(0.8f, 10.8f), wallW);
+            MakeWall(parent, "Wall_StarCP_EN", new Vector2(-11.75f, 25.375f), new Vector2(0.8f, 3.75f), wallE);
+            MakeWall(parent, "Wall_StarCP_ES", new Vector2(-11.75f, 18.625f), new Vector2(0.8f, 3.75f), wallE);
 
-            StoryPanel xcp1 = MakePanel(parent, "XCP1", "CLOCKWORK x PRISM", new Vector2(28.5f, 32.5f),
+            StoryPanel xcp1 = MakePanel(parent, "XCP1", "CLOCKWORK x PRISM", new Vector2(-14.5f, 24.5f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Clockwork_x_Prism/2W_Clock-Prism_S81_Predict_LShape_182.asset"), null, kioskSprite, white);
             xcp1.poweredBySets = new[] { setStarPrism, setClock };
-            StoryPanel xcp2 = MakePanel(parent, "XCP2", "CLOCKWORK x PRISM", new Vector2(33.5f, 32.5f),
+            StoryPanel xcp2 = MakePanel(parent, "XCP2", "CLOCKWORK x PRISM", new Vector2(-19.5f, 24.5f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Clockwork_x_Prism/2W_Clock-Prism_S81_Route_Ring_181.asset"), new[] { xcp1 }, kioskSprite, white);
-            StoryPanel xcp3 = MakePanel(parent, "XCP3", "CLOCKWORK x PRISM", new Vector2(33.5f, 28.2f),
+            StoryPanel xcp3 = MakePanel(parent, "XCP3", "CLOCKWORK x PRISM", new Vector2(-19.5f, 19.5f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Clockwork_x_Prism/2W_Clock-Prism_S82_Route_Cross_183.asset"), new[] { xcp2 }, kioskSprite, white);
-            StorySet setStarCP = MakeSet(parent, "Set_Star_CP", "Clockwork x Prism", new[] { xcp1, xcp2, xcp3 }, new Vector2(30.58f, 34.45f), StoryRooms.ClockPrismTint, white);
+            StorySet setStarCP = MakeSet(parent, "Set_Star_CP", "Clockwork x Prism", new[] { xcp1, xcp2, xcp3 }, new Vector2(-17.42f, 26.45f), StoryRooms.ClockPrismTint, white);
 
-            MakeCable(parent, "Cable_XP3_CP", xp3, new[] { new Vector2(18.4f, 25f), new Vector2(18.4f, 28f), new Vector2(28.5f, 28f), new Vector2(28.5f, 32.5f) }, cableSprite);
-            MakeCable(parent, "Cable_C4_CP", c4, new[] { new Vector2(14f, -2.4f), new Vector2(20.4f, -2.4f), new Vector2(20.4f, 27.6f), new Vector2(28.5f, 27.6f), new Vector2(28.5f, 32.5f) }, cableSprite);
-            MakeCable(parent, "Cable_XCP1_XCP2", xcp1, new[] { new Vector2(28.5f, 32.5f), new Vector2(33.5f, 32.5f) }, cableSprite);
-            MakeCable(parent, "Cable_XCP2_XCP3", xcp2, new[] { new Vector2(33.5f, 32.5f), new Vector2(33.5f, 28.2f) }, cableSprite);
+            MakeCable(parent, "Cable_XP3_CP", xp3, new[] { new Vector2(19.5f, 22f), new Vector2(9f, 22f), new Vector2(-9f, 22f), new Vector2(-14.5f, 22f), new Vector2(-14.5f, 24.5f) }, cableSprite);
+            MakeCable(parent, "Cable_C4_CP", c4, new[] { new Vector2(14f, -2.4f), new Vector2(11.4f, -2.4f), new Vector2(11.4f, 6f), new Vector2(0f, 6f), new Vector2(0f, 21.4f), new Vector2(-14.5f, 21.4f), new Vector2(-14.5f, 24.5f) }, cableSprite);
+            MakeCable(parent, "Cable_XCP1_XCP2", xcp1, new[] { new Vector2(-14.5f, 24.5f), new Vector2(-19.5f, 24.5f) }, cableSprite);
+            MakeCable(parent, "Cable_XCP2_XCP3", xcp2, new[] { new Vector2(-19.5f, 24.5f), new Vector2(-19.5f, 19.5f) }, cableSprite);
 
-            // ---- 1C. Relay x Prism Intersection (31, 17.75), 10x12.5 [x: 26..36, y: 11.5..24]
-            MakeFloor(parent, "Floor_StarRPCorrN", new Vector2(23.625f, 22.4f), new Vector2(5.25f, 3.4f), floorSprite, floorTint(StoryRooms.RelayPrismTint));
-            MakeWall(parent, "Wall_StarRPCorrN_N", new Vector2(23.625f, 23.9f), new Vector2(4.75f, 0.6f), wallN);
-            MakeWall(parent, "Wall_StarRPCorrN_S", new Vector2(23.625f, 20.9f), new Vector2(4.75f, 0.6f), wallS);
-            StoryDoor dStarRPN = MakeDoor(parent, "Door_Star_RP_N", new Vector2(23.6f, 22.4f), new Vector2(0.6f, 2.4f), null, doorSprite);
-            dStarRPN.requiresSets = new[] { setStarPrism, setRelay };
-
-            MakeFloor(parent, "Floor_StarRPCorrS", new Vector2(23.625f, 13.0f), new Vector2(5.25f, 3.4f), floorSprite, floorTint(StoryRooms.RelayPrismTint));
-            MakeWall(parent, "Wall_StarRPCorrS_N", new Vector2(23.625f, 14.5f), new Vector2(4.75f, 0.6f), wallN);
-            MakeWall(parent, "Wall_StarRPCorrS_S", new Vector2(23.625f, 11.5f), new Vector2(4.75f, 0.6f), wallS);
-            StoryDoor dStarRPS = MakeDoor(parent, "Door_Star_RP_S", new Vector2(23.6f, 13.0f), new Vector2(0.6f, 2.4f), null, doorSprite);
-            dStarRPS.requiresSets = new[] { setStarPrism, setRelay };
-
-            MakeFloor(parent, "Floor_StarRP", new Vector2(31f, 17.75f), new Vector2(10f, 12.5f), floorSprite, floorTint(StoryRooms.RelayPrismTint));
-            MakePointLight(parent, "Light_StarRP", new Vector2(31f, 17.75f), 8.5f, 0.9f, StoryRooms.RelayPrismTint, false);
-            MakeWall(parent, "Wall_StarRP_N", new Vector2(31f, 24.25f), new Vector2(10.5f, 0.8f), wallN);
-            MakeWall(parent, "Wall_StarRP_S", new Vector2(31f, 11.25f), new Vector2(10.5f, 0.8f), wallS);
-            // West wall split around y = 22.4 ([21.2, 23.6]) and y = 13.0 ([11.8, 14.2])
-            MakeWall(parent, "Wall_StarRP_W_Top", new Vector2(25.75f, 23.925f), new Vector2(0.8f, 0.65f), wallW);
-            MakeWall(parent, "Wall_StarRP_W_Mid", new Vector2(25.75f, 17.7f), new Vector2(0.8f, 7.0f), wallW);
-            MakeWall(parent, "Wall_StarRP_W_Bot", new Vector2(25.75f, 11.525f), new Vector2(0.8f, 0.55f), wallW);
-            // East wall split around y = 17.75 ([16.25, 19.25] -> Singularity Core Sanctum)
-            MakeWall(parent, "Wall_StarRP_E_Top", new Vector2(36.25f, 21.75f), new Vector2(0.8f, 5.0f), wallE);
-            MakeWall(parent, "Wall_StarRP_E_Bot", new Vector2(36.25f, 13.75f), new Vector2(0.8f, 5.0f), wallE);
-
-            StoryPanel xrp1 = MakePanel(parent, "XRP1", "RELAY x PRISM", new Vector2(28.5f, 20.8f),
-                LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Relay_x_Prism/2W_Relay-Prism_A72_Predict_Cross_169.asset"), null, kioskSprite, white);
-            xrp1.poweredBySets = new[] { setStarPrism, setRelay };
-            StoryPanel xrp2 = MakePanel(parent, "XRP2", "RELAY x PRISM", new Vector2(28.5f, 14.8f),
-                LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Relay_x_Prism/2W_Relay-Prism_S75_Route_Cross_168.asset"), new[] { xrp1 }, kioskSprite, white);
-            StoryPanel xrp3 = MakePanel(parent, "XRP3", "RELAY x PRISM", new Vector2(33.2f, 20.8f),
-                LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Relay_x_Prism/2W_Relay-Prism_S79_Predict_LShape_171.asset"), new[] { xrp2 }, kioskSprite, white);
-            StorySet setStarRP = MakeSet(parent, "Set_Star_RP", "Relay x Prism", new[] { xrp1, xrp2, xrp3 }, new Vector2(30.58f, 23.45f), StoryRooms.RelayPrismTint, white);
-
-            MakeCable(parent, "Cable_XP3_RP", xp3, new[] { new Vector2(18.4f, 25f), new Vector2(18.4f, 22.4f), new Vector2(28.5f, 22.4f), new Vector2(28.5f, 20.8f) }, cableSprite);
-            MakeCable(parent, "Cable_R4_RP", r4, new[] { new Vector2(13.2f, 7.4f), new Vector2(19.6f, 7.4f), new Vector2(19.6f, 13.0f), new Vector2(27.2f, 13.0f), new Vector2(27.2f, 20.8f), new Vector2(28.5f, 20.8f) }, cableSprite);
-            MakeCable(parent, "Cable_XRP1_XRP2", xrp1, new[] { new Vector2(28.5f, 20.8f), new Vector2(28.5f, 14.8f) }, cableSprite);
-            MakeCable(parent, "Cable_XRP2_XRP3", xrp2, new[] { new Vector2(28.5f, 14.8f), new Vector2(33.2f, 14.8f), new Vector2(33.2f, 20.8f) }, cableSprite);
-
-            // ---- 1D. Relay x Clockwork Intersection (31, 4.25), 10x11.5 [x: 26..36, y: -1.5..10]
-            MakeFloor(parent, "Floor_StarRCCorrN", new Vector2(23.625f, 8.4f), new Vector2(5.25f, 3.4f), floorSprite, floorTint(StoryRooms.RelayClockTint));
-            MakeWall(parent, "Wall_StarRCCorrN_N", new Vector2(23.625f, 9.9f), new Vector2(4.75f, 0.6f), wallN);
-            MakeWall(parent, "Wall_StarRCCorrN_S", new Vector2(23.625f, 6.9f), new Vector2(4.75f, 0.6f), wallS);
-            StoryDoor dStarRCN = MakeDoor(parent, "Door_Star_RC_N", new Vector2(23.6f, 8.4f), new Vector2(0.6f, 2.4f), null, doorSprite);
+            // ---- 1C. Relay x Clockwork Intersection (+29, 6), 10x10 [x: 24..34, y: 1..11] (Exact East mirror of Mirror 2!)
+            MakeFloor(parent, "Floor_StarRCCorrN", new Vector2(22.5f, 8.7f), new Vector2(3.6f, 3.2f), floorSprite, floorTint(StoryRooms.RelayClockTint));
+            MakeWall(parent, "Wall_StarRCCorrN_N", new Vector2(22.5f, 10.15f), new Vector2(3.0f, 0.6f), wallN);
+            MakeWall(parent, "Wall_StarRCCorrN_S", new Vector2(22.5f, 7.25f), new Vector2(3.0f, 0.6f), wallS);
+            StoryDoor dStarRCN = MakeDoor(parent, "Door_Star_RC_N", new Vector2(22.5f, 8.7f), new Vector2(0.6f, 2.3f), null, doorSprite);
             dStarRCN.requiresSets = new[] { setRelay, setClock };
 
-            MakeFloor(parent, "Floor_StarRCCorrS", new Vector2(23.625f, 1.0f), new Vector2(5.25f, 3.4f), floorSprite, floorTint(StoryRooms.RelayClockTint));
-            MakeWall(parent, "Wall_StarRCCorrS_N", new Vector2(23.625f, 2.5f), new Vector2(4.75f, 0.6f), wallN);
-            MakeWall(parent, "Wall_StarRCCorrS_S", new Vector2(23.625f, -0.5f), new Vector2(4.75f, 0.6f), wallS);
-            StoryDoor dStarRCS = MakeDoor(parent, "Door_Star_RC_S", new Vector2(23.6f, 1.0f), new Vector2(0.6f, 2.4f), null, doorSprite);
+            MakeFloor(parent, "Floor_StarRCCorrS", new Vector2(22.5f, 3.3f), new Vector2(3.6f, 3.2f), floorSprite, floorTint(StoryRooms.RelayClockTint));
+            MakeWall(parent, "Wall_StarRCCorrS_N", new Vector2(22.5f, 4.75f), new Vector2(3.0f, 0.6f), wallN);
+            MakeWall(parent, "Wall_StarRCCorrS_S", new Vector2(22.5f, 1.85f), new Vector2(3.0f, 0.6f), wallS);
+            StoryDoor dStarRCS = MakeDoor(parent, "Door_Star_RC_S", new Vector2(22.5f, 3.3f), new Vector2(0.6f, 2.3f), null, doorSprite);
             dStarRCS.requiresSets = new[] { setRelay, setClock };
 
-            MakeFloor(parent, "Floor_StarRC", new Vector2(31f, 4.25f), new Vector2(10f, 11.5f), floorSprite, floorTint(StoryRooms.RelayClockTint));
-            MakePointLight(parent, "Light_StarRC", new Vector2(31f, 4.25f), 8.5f, 0.9f, StoryRooms.RelayClockTint, false);
-            MakeWall(parent, "Wall_StarRC_N", new Vector2(31f, 10.25f), new Vector2(10.5f, 0.8f), wallN);
-            MakeWall(parent, "Wall_StarRC_S", new Vector2(31f, -1.75f), new Vector2(10.5f, 0.8f), wallS);
-            MakeWall(parent, "Wall_StarRC_E", new Vector2(36.25f, 4.25f), new Vector2(0.8f, 12.3f), wallE);
-            // West wall split around y = 8.4 ([7.2, 9.6]) and y = 1.0 ([-0.3, 2.3])
-            MakeWall(parent, "Wall_StarRC_W_Top", new Vector2(25.75f, 9.925f), new Vector2(0.8f, 0.65f), wallW);
-            MakeWall(parent, "Wall_StarRC_W_Mid", new Vector2(25.75f, 4.75f), new Vector2(0.8f, 4.9f), wallW);
-            MakeWall(parent, "Wall_StarRC_W_Bot", new Vector2(25.75f, -1.025f), new Vector2(0.8f, 1.45f), wallW);
+            MakeFloor(parent, "Floor_StarRC", new Vector2(29f, 6f), new Vector2(10f, 10f), floorSprite, floorTint(StoryRooms.RelayClockTint));
+            MakePointLight(parent, "Light_StarRC", new Vector2(29f, 6f), 8f, 0.9f, StoryRooms.RelayClockTint, false);
+            MakeWall(parent, "Wall_StarRC_N", new Vector2(29f, 11.25f), new Vector2(10.5f, 0.8f), wallN);
+            MakeWall(parent, "Wall_StarRC_S", new Vector2(29f, 0.75f), new Vector2(10.5f, 0.8f), wallS);
+            // West wall split at y = 8.7 ([7.5..9.9]) and y = 3.3 ([2.1..4.5]); East wall split at y = 6 ([4.5..7.5] -> Relay x Prism)
+            MakeWall(parent, "Wall_StarRC_W_Top", new Vector2(23.75f, 10.65f), new Vector2(0.8f, 1.5f), wallW);
+            MakeWall(parent, "Wall_StarRC_W_Mid", new Vector2(23.75f, 6.0f), new Vector2(0.8f, 3.0f), wallW);
+            MakeWall(parent, "Wall_StarRC_W_Bot", new Vector2(23.75f, 1.35f), new Vector2(0.8f, 1.5f), wallW);
+            MakeWall(parent, "Wall_StarRC_EN", new Vector2(34.25f, 9.375f), new Vector2(0.8f, 3.75f), wallE);
+            MakeWall(parent, "Wall_StarRC_ES", new Vector2(34.25f, 2.625f), new Vector2(0.8f, 3.75f), wallE);
 
-            StoryPanel xrc1 = MakePanel(parent, "XRC1", "RELAY x CLOCKWORK", new Vector2(28.5f, 7.0f),
+            StoryPanel xrc1 = MakePanel(parent, "XRC1", "RELAY x CLOCKWORK", new Vector2(26.5f, 8.5f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Relay_x_Clockwork/2W_Relay-Clock_A65_Route_Square_166.asset"), null, kioskSprite, white);
             xrc1.poweredBySets = new[] { setRelay, setClock };
-            StoryPanel xrc2 = MakePanel(parent, "XRC2", "RELAY x CLOCKWORK", new Vector2(33.5f, 4.25f),
+            StoryPanel xrc2 = MakePanel(parent, "XRC2", "RELAY x CLOCKWORK", new Vector2(31.5f, 6.0f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Relay_x_Clockwork/2W_Relay-Clock_A70_Route_Cross_163.asset"), new[] { xrc1 }, kioskSprite, white);
-            StoryPanel xrc3 = MakePanel(parent, "XRC3", "RELAY x CLOCKWORK", new Vector2(28.5f, 1.5f),
+            StoryPanel xrc3 = MakePanel(parent, "XRC3", "RELAY x CLOCKWORK", new Vector2(26.5f, 3.5f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Relay_x_Clockwork/2W_Relay-Clock_S76_Predict_LShape_167.asset"), new[] { xrc2 }, kioskSprite, white);
-            StorySet setStarRC = MakeSet(parent, "Set_Star_RC", "Relay x Clockwork", new[] { xrc1, xrc2, xrc3 }, new Vector2(30.58f, 9.45f), StoryRooms.RelayClockTint, white);
+            StorySet setStarRC = MakeSet(parent, "Set_Star_RC", "Relay x Clockwork", new[] { xrc1, xrc2, xrc3 }, new Vector2(28.58f, 10.35f), StoryRooms.RelayClockTint, white);
 
-            MakeCable(parent, "Cable_R4_RC", r4, new[] { new Vector2(13.2f, 7.4f), new Vector2(19.6f, 7.4f), new Vector2(19.6f, 8.4f), new Vector2(28.5f, 8.4f), new Vector2(28.5f, 7.0f) }, cableSprite);
-            MakeCable(parent, "Cable_C4_RC", c4, new[] { new Vector2(14f, -2.4f), new Vector2(19.6f, -2.4f), new Vector2(19.6f, 1.0f), new Vector2(27.0f, 1.0f), new Vector2(27.0f, 7.0f), new Vector2(28.5f, 7.0f) }, cableSprite);
-            MakeCable(parent, "Cable_XRC1_XRC2", xrc1, new[] { new Vector2(28.5f, 7.0f), new Vector2(33.5f, 7.0f), new Vector2(33.5f, 4.25f) }, cableSprite);
-            MakeCable(parent, "Cable_XRC2_XRC3", xrc2, new[] { new Vector2(33.5f, 4.25f), new Vector2(33.5f, 1.5f), new Vector2(28.5f, 1.5f) }, cableSprite);
+            MakeCable(parent, "Cable_R4_RC", r4, new[] { new Vector2(13.2f, 7.4f), new Vector2(19.6f, 7.4f), new Vector2(19.6f, 8.7f), new Vector2(26.5f, 8.7f), new Vector2(26.5f, 8.5f) }, cableSprite);
+            MakeCable(parent, "Cable_C4_RC", c4, new[] { new Vector2(14f, -2.4f), new Vector2(19.6f, -2.4f), new Vector2(19.6f, 3.3f), new Vector2(25.2f, 3.3f), new Vector2(25.2f, 8.5f), new Vector2(26.5f, 8.5f) }, cableSprite);
+            MakeCable(parent, "Cable_XRC1_XRC2", xrc1, new[] { new Vector2(26.5f, 8.5f), new Vector2(31.5f, 8.5f), new Vector2(31.5f, 6.0f) }, cableSprite);
+            MakeCable(parent, "Cable_XRC2_XRC3", xrc2, new[] { new Vector2(31.5f, 6.0f), new Vector2(31.5f, 3.5f), new Vector2(26.5f, 3.5f) }, cableSprite);
 
-            // ---- 1E. Singularity Core Sanctum (46, 17.75), 14x14 [x: 39..53, y: 10.75..24.75]
-            MakeFloor(parent, "Floor_StarCoreCorr", new Vector2(37.625f, 17.75f), new Vector2(3.5f, 4f), floorSprite, floorTint(StoryRooms.SingularityTint));
-            MakeWall(parent, "Wall_StarCoreCorr_N", new Vector2(37.625f, 19.55f), new Vector2(2.75f, 0.6f), wallN);
-            MakeWall(parent, "Wall_StarCoreCorr_S", new Vector2(37.625f, 15.95f), new Vector2(2.75f, 0.6f), wallS);
-            StoryDoor dSingularity = MakeDoor(parent, "Door_Star_Singularity", new Vector2(37.625f, 17.75f), new Vector2(0.6f, 3f), null, doorSprite);
+            // ---- 1D. Relay x Prism Intersection (+42, 6), 12x12 [x: 36..48, y: 0..12] (Exact East mirror of Mirror 3!)
+            MakeFloor(parent, "Floor_StarRPCorr", new Vector2(35f, 6f), new Vector2(3.2f, 4f), floorSprite, floorTint(StoryRooms.RelayPrismTint));
+            MakeWall(parent, "Wall_StarRPCorr_N", new Vector2(35f, 7.8f), new Vector2(2.4f, 0.6f), wallN);
+            MakeWall(parent, "Wall_StarRPCorr_S", new Vector2(35f, 4.2f), new Vector2(2.4f, 0.6f), wallS);
+            StoryDoor dStarRP = MakeDoor(parent, "Door_Star_RP", new Vector2(35f, 6f), new Vector2(0.6f, 3f), null, doorSprite);
+            dStarRP.requiresSets = new[] { setStarPrism, setRelay };
+
+            MakeFloor(parent, "Floor_StarRP", new Vector2(42f, 6f), new Vector2(12f, 12f), floorSprite, floorTint(StoryRooms.RelayPrismTint));
+            MakePointLight(parent, "Light_StarRP", new Vector2(42f, 6f), 9.5f, 0.95f, StoryRooms.RelayPrismTint, false);
+            MakeWall(parent, "Wall_StarRP_N", new Vector2(42f, 12.25f), new Vector2(12.5f, 0.8f), wallN);
+            MakeWall(parent, "Wall_StarRP_S", new Vector2(42f, -0.25f), new Vector2(12.5f, 0.8f), wallS);
+            MakeWall(parent, "Wall_StarRP_E", new Vector2(48.25f, 6f), new Vector2(0.8f, 12.5f), wallE);
+            MakeWall(parent, "Wall_StarRP_WN", new Vector2(35.75f, 9.875f), new Vector2(0.8f, 4.75f), wallW);
+            MakeWall(parent, "Wall_StarRP_WS", new Vector2(35.75f, 2.125f), new Vector2(0.8f, 4.75f), wallW);
+
+            StoryPanel xrp1 = MakePanel(parent, "XRP1", "RELAY x PRISM", new Vector2(39.2f, 9.0f),
+                LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Relay_x_Prism/2W_Relay-Prism_A72_Predict_Cross_169.asset"), null, kioskSprite, white);
+            xrp1.poweredBySets = new[] { setStarPrism, setRelay };
+            StoryPanel xrp2 = MakePanel(parent, "XRP2", "RELAY x PRISM", new Vector2(39.2f, 3.0f),
+                LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Relay_x_Prism/2W_Relay-Prism_S75_Route_Cross_168.asset"), new[] { xrp1 }, kioskSprite, white);
+            StoryPanel xrp3 = MakePanel(parent, "XRP3", "RELAY x PRISM", new Vector2(44.8f, 6.0f),
+                LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Relay_x_Prism/2W_Relay-Prism_S79_Predict_LShape_171.asset"), new[] { xrp2 }, kioskSprite, white);
+            StorySet setStarRP = MakeSet(parent, "Set_Star_RP", "Relay x Prism", new[] { xrp1, xrp2, xrp3 }, new Vector2(41.58f, 11.35f), StoryRooms.RelayPrismTint, white);
+
+            MakeCable(parent, "Cable_XP3_RP", xp3, new[] { new Vector2(19.5f, 22f), new Vector2(19.5f, 17.5f), new Vector2(16f, 17.5f), new Vector2(16f, 8.7f), new Vector2(35f, 8.7f), new Vector2(35f, 6f), new Vector2(39.2f, 6f), new Vector2(39.2f, 9.0f) }, cableSprite);
+            MakeCable(parent, "Cable_R4_RP", r4, new[] { new Vector2(13.2f, 7.4f), new Vector2(19.6f, 7.4f), new Vector2(19.6f, 8.7f), new Vector2(33.5f, 8.7f), new Vector2(33.5f, 6f), new Vector2(39.2f, 6f), new Vector2(39.2f, 9.0f) }, cableSprite);
+            MakeCable(parent, "Cable_XRP1_XRP2", xrp1, new[] { new Vector2(39.2f, 9.0f), new Vector2(39.2f, 3.0f) }, cableSprite);
+            MakeCable(parent, "Cable_XRP2_XRP3", xrp2, new[] { new Vector2(39.2f, 3.0f), new Vector2(44.8f, 3.0f), new Vector2(44.8f, 6.0f) }, cableSprite);
+
+            // ---- 1E. North Apex: Singularity Core Sanctum (0, 38), 14x12 [x: -7..7, y: 32..44] (Centered above Prism Tower!)
+            MakeFloor(parent, "Floor_StarCoreCorr", new Vector2(0f, 30f), new Vector2(4f, 4.5f), floorSprite, floorTint(StoryRooms.SingularityTint));
+            MakeWall(parent, "Wall_StarCoreCorr_W", new Vector2(-1.75f, 30f), new Vector2(0.6f, 3.7f), wallW);
+            MakeWall(parent, "Wall_StarCoreCorr_E", new Vector2(1.75f, 30f), new Vector2(0.6f, 3.7f), wallE);
+            StoryDoor dSingularity = MakeDoor(parent, "Door_Star_Singularity", new Vector2(0f, 30f), new Vector2(3f, 0.6f), null, doorSprite);
             dSingularity.requiresSets = new[] { setStarCP, setStarRP, setStarRC };
 
-            MakeFloor(parent, "Floor_StarCore", new Vector2(46f, 17.75f), new Vector2(14f, 14f), floorSprite, floorTint(StoryRooms.SingularityTint));
-            MakePointLight(parent, "Light_StarCore", new Vector2(46f, 17.75f), 11f, 1.25f, StoryRooms.SingularityTint, false);
-            MakeWall(parent, "Wall_StarCore_N", new Vector2(46f, 25f), new Vector2(14.5f, 0.8f), wallN);
-            MakeWall(parent, "Wall_StarCore_S", new Vector2(46f, 10.5f), new Vector2(14.5f, 0.8f), wallS);
-            MakeWall(parent, "Wall_StarCore_E", new Vector2(53.25f, 17.75f), new Vector2(0.8f, 14.8f), wallE);
-            MakeWall(parent, "Wall_StarCore_WN", new Vector2(38.75f, 22.125f), new Vector2(0.8f, 5.75f), wallW);
-            MakeWall(parent, "Wall_StarCore_WS", new Vector2(38.75f, 13.375f), new Vector2(0.8f, 5.75f), wallW);
+            MakeFloor(parent, "Floor_StarCore", new Vector2(0f, 38f), new Vector2(14f, 12f), floorSprite, floorTint(StoryRooms.SingularityTint));
+            MakePointLight(parent, "Light_StarCore", new Vector2(0f, 38f), 11f, 1.25f, StoryRooms.SingularityTint, false);
+            MakeWall(parent, "Wall_StarCore_N", new Vector2(0f, 44.25f), new Vector2(14.5f, 0.8f), wallN);
+            MakeWall(parent, "Wall_StarCore_SW", new Vector2(-4.375f, 31.75f), new Vector2(5.75f, 0.8f), wallS);
+            MakeWall(parent, "Wall_StarCore_SE", new Vector2(4.375f, 31.75f), new Vector2(5.75f, 0.8f), wallS);
+            MakeWall(parent, "Wall_StarCore_W", new Vector2(-7.25f, 38f), new Vector2(0.8f, 12.8f), wallW);
+            MakeWall(parent, "Wall_StarCore_E", new Vector2(7.25f, 38f), new Vector2(0.8f, 12.8f), wallE);
 
-            StoryPanel xc1 = MakePanel(parent, "XC1", "SINGULARITY CORE", new Vector2(42.5f, 21.5f),
+            StoryPanel xc1 = MakePanel(parent, "XC1", "SINGULARITY CORE", new Vector2(-3.8f, 35.2f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/3_Confluences/Clockwork_x_Prism_x_GlassWedge/3W_Clock-Prism-Glass_S100_Route_HShape_121.asset"), null, kioskSprite, white);
             xc1.poweredBySets = new[] { setStarCP, setStarRP, setStarRC };
-            StoryPanel xc2 = MakePanel(parent, "XC2", "SINGULARITY CORE", new Vector2(42.5f, 14.0f),
+            StoryPanel xc2 = MakePanel(parent, "XC2", "SINGULARITY CORE", new Vector2(3.8f, 35.2f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/4_SingularityCore/4W_Core_S97_Predict_Notch_009.asset"), new[] { xc1 }, kioskSprite, white);
-            StoryPanel xc3 = MakePanel(parent, "XC3", "SINGULARITY CORE", new Vector2(49.5f, 21.5f),
+            StoryPanel xc3 = MakePanel(parent, "XC3", "SINGULARITY CORE", new Vector2(-3.8f, 40.5f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/3_Confluences/Clockwork_x_Sleepers_x_GlassWedge/3W_Clock-Sleep-Glass_S98_Branch_Ring_122.asset"), new[] { xc2 }, kioskSprite, white);
-            StoryPanel xc4 = MakePanel(parent, "XC4", "SINGULARITY CORE", new Vector2(49.5f, 17.75f),
+            StoryPanel xc4 = MakePanel(parent, "XC4", "SINGULARITY CORE", new Vector2(3.8f, 40.5f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/4_SingularityCore/5W_Core_S93_Predict_Ring_097.asset"), new[] { xc3 }, kioskSprite, white);
-            MakeSet(parent, "Set_Star_Core", "Sinking Star Core", new[] { xc1, xc2, xc3, xc4 }, new Vector2(45.37f, 24.15f), StoryRooms.SingularityTint, white);
+            MakeSet(parent, "Set_Star_Core", "Sinking Star Core", new[] { xc1, xc2, xc3, xc4 }, new Vector2(-0.63f, 43.35f), StoryRooms.SingularityTint, white);
 
-            MakeCable(parent, "Cable_XCP3_Core", xcp3, new[] { new Vector2(33.5f, 28.2f), new Vector2(35.4f, 28.2f), new Vector2(35.4f, 18.2f), new Vector2(37.6f, 18.2f) }, cableSprite);
-            MakeCable(parent, "Cable_XRP3_Core", xrp3, new[] { new Vector2(33.2f, 20.8f), new Vector2(33.2f, 17.75f), new Vector2(42.5f, 17.75f), new Vector2(42.5f, 21.5f) }, cableSprite);
-            MakeCable(parent, "Cable_XRC3_Core", xrc3, new[] { new Vector2(28.5f, 1.5f), new Vector2(35.4f, 1.5f), new Vector2(35.4f, 17.3f), new Vector2(37.6f, 17.3f) }, cableSprite);
-            MakeCable(parent, "Cable_XC1_XC2", xc1, new[] { new Vector2(42.5f, 21.5f), new Vector2(42.5f, 14.0f) }, cableSprite);
-            MakeCable(parent, "Cable_XC2_XC3", xc2, new[] { new Vector2(42.5f, 14.0f), new Vector2(46.0f, 14.0f), new Vector2(46.0f, 21.5f), new Vector2(49.5f, 21.5f) }, cableSprite);
-            MakeCable(parent, "Cable_XC3_XC4", xc3, new[] { new Vector2(49.5f, 21.5f), new Vector2(49.5f, 17.75f) }, cableSprite);
+            MakeCable(parent, "Cable_XCP3_Core", xcp3, new[] { new Vector2(-19.5f, 19.5f), new Vector2(-19.5f, 22f), new Vector2(-0.6f, 22f), new Vector2(-0.6f, 30f) }, cableSprite);
+            MakeCable(parent, "Cable_XRP3_Core", xrp3, new[] { new Vector2(44.8f, 6f), new Vector2(29f, 6f), new Vector2(16f, 6f), new Vector2(0.6f, 6f), new Vector2(0.6f, 30f) }, cableSprite);
+            MakeCable(parent, "Cable_XRC3_Core", xrc3, new[] { new Vector2(26.5f, 3.5f), new Vector2(16f, 3.5f), new Vector2(16f, 6f), new Vector2(0f, 6f), new Vector2(0f, 35.2f), new Vector2(-3.8f, 35.2f) }, cableSprite);
+            MakeCable(parent, "Cable_XC1_XC2", xc1, new[] { new Vector2(-3.8f, 35.2f), new Vector2(3.8f, 35.2f) }, cableSprite);
+            MakeCable(parent, "Cable_XC2_XC3", xc2, new[] { new Vector2(3.8f, 35.2f), new Vector2(3.8f, 37.8f), new Vector2(-3.8f, 37.8f), new Vector2(-3.8f, 40.5f) }, cableSprite);
+            MakeCable(parent, "Cable_XC3_XC4", xc3, new[] { new Vector2(-3.8f, 40.5f), new Vector2(3.8f, 40.5f) }, cableSprite);
 
             // ================================================================
-            // CLUSTER 2: SOUTH GALLERY INTERSECTION LATTICE
+            // CLUSTER 2: SYMMETRICAL SOUTH GALLERY INTERSECTION LATTICE
             // ================================================================
 
-            // Helper to build a vertical drop corridor + AND-gate door between y = -23.25 and y = -27.5
             Func<string, float, Color, StorySet[], StoryDoor> makeSouthDrop = (tag, x, tint, reqSets) =>
             {
-                MakeFloor(parent, "Floor_Star" + tag + "Corr", new Vector2(x, -25.375f), new Vector2(4f, 4.75f), floorSprite, floorTint(tint));
-                MakeWall(parent, "Wall_Star" + tag + "Corr_W", new Vector2(x - 1.75f, -25.375f), new Vector2(0.6f, 4.0f), wallW);
-                MakeWall(parent, "Wall_Star" + tag + "Corr_E", new Vector2(x + 1.75f, -25.375f), new Vector2(0.6f, 4.0f), wallE);
-                StoryDoor d = MakeDoor(parent, "Door_Star_" + tag, new Vector2(x, -25.375f), new Vector2(3f, 0.6f), null, doorSprite);
+                MakeFloor(parent, "Floor_Star" + tag + "Corr", new Vector2(x, -30.25f), new Vector2(4f, 4.9f), floorSprite, floorTint(tint));
+                MakeWall(parent, "Wall_Star" + tag + "Corr_W", new Vector2(x - 1.75f, -30.25f), new Vector2(0.6f, 4.0f), wallW);
+                MakeWall(parent, "Wall_Star" + tag + "Corr_E", new Vector2(x + 1.75f, -30.25f), new Vector2(0.6f, 4.0f), wallE);
+                StoryDoor d = MakeDoor(parent, "Door_Star_" + tag, new Vector2(x, -30.25f), new Vector2(3f, 0.6f), null, doorSprite);
                 d.requiresSets = reqSets;
                 return d;
             };
 
-            // ---- 2A. Sleepers x Glass (-11.5, -31.5), 14x8 [x: -18.5..-4.5, y: -35.5..-27.5]
-            makeSouthDrop("SGE", -6.5f, StoryRooms.SleepGlassTint, new[] { setSleep, setOneWay });
-            makeSouthDrop("SGW", -16.5f, StoryRooms.SleepGlassTint, new[] { setSleep, setOneWay });
-            MakeFloor(parent, "Floor_StarSG", new Vector2(-11.5f, -31.5f), new Vector2(14f, 8f), floorSprite, floorTint(StoryRooms.SleepGlassTint));
-            MakePointLight(parent, "Light_StarSG", new Vector2(-11.5f, -31.5f), 8.5f, 0.9f, StoryRooms.SleepGlassTint, false);
-            MakeWall(parent, "Wall_StarSG_NW", new Vector2(-18.45f, -27.25f), new Vector2(0.9f, 0.8f), wallN);
-            MakeWall(parent, "Wall_StarSG_NM", new Vector2(-11.5f, -27.25f), new Vector2(7.0f, 0.8f), wallN);
-            MakeWall(parent, "Wall_StarSG_NE", new Vector2(-4.55f, -27.25f), new Vector2(0.9f, 0.8f), wallN);
-            MakeWall(parent, "Wall_StarSG_S", new Vector2(-11.5f, -35.75f), new Vector2(14.8f, 0.8f), wallS);
-            MakeWall(parent, "Wall_StarSG_W", new Vector2(-18.75f, -31.5f), new Vector2(0.8f, 8.8f), wallW);
-            MakeWall(parent, "Wall_StarSG_E", new Vector2(-4.25f, -31.5f), new Vector2(0.8f, 8.8f), wallE);
+            // ---- 2A. South-West: Sleepers x Glass (-18.5, -36.5), 13x8 [x: -25..-12, y: -40.5..-32.5]
+            makeSouthDrop("SG", -18.5f, StoryRooms.SleepGlassTint, new[] { setSleep, setOneWay });
+            MakeFloor(parent, "Floor_StarSG", new Vector2(-18.5f, -36.5f), new Vector2(13f, 8f), floorSprite, floorTint(StoryRooms.SleepGlassTint));
+            MakePointLight(parent, "Light_StarSG", new Vector2(-18.5f, -36.5f), 8.5f, 0.9f, StoryRooms.SleepGlassTint, false);
+            MakeWall(parent, "Wall_StarSG_NW", new Vector2(-22.625f, -32.25f), new Vector2(5.25f, 0.8f), wallN);
+            MakeWall(parent, "Wall_StarSG_NE", new Vector2(-14.375f, -32.25f), new Vector2(5.25f, 0.8f), wallN);
+            MakeWall(parent, "Wall_StarSG_S", new Vector2(-18.5f, -40.75f), new Vector2(13.8f, 0.8f), wallS);
+            MakeWall(parent, "Wall_StarSG_W", new Vector2(-25.25f, -36.5f), new Vector2(0.8f, 8.8f), wallW);
+            // East wall split around y = -36.5 ([-38..-35]) for horizontal bridge to Echoes x Glass
+            MakeWall(parent, "Wall_StarSG_EN", new Vector2(-11.75f, -33.575f), new Vector2(0.8f, 2.85f), wallE);
+            MakeWall(parent, "Wall_StarSG_ES", new Vector2(-11.75f, -39.425f), new Vector2(0.8f, 2.85f), wallE);
 
-            StoryPanel sg1 = MakePanel(parent, "SG1", "SLEEPERS x GLASS", new Vector2(-8.0f, -32.2f),
+            StoryPanel sg1 = MakePanel(parent, "SG1", "SLEEPERS x GLASS", new Vector2(-15.0f, -37.2f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Sleepers_x_GlassWedge/2W_Sleep-Glass_A69_Branch_HShape_085.asset"), null, kioskSprite, white);
             sg1.poweredBySets = new[] { setSleep, setOneWay };
-            StoryPanel sg2 = MakePanel(parent, "SG2", "SLEEPERS x GLASS", new Vector2(-11.5f, -32.2f),
+            StoryPanel sg2 = MakePanel(parent, "SG2", "SLEEPERS x GLASS", new Vector2(-18.5f, -37.2f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Sleepers_x_GlassWedge/2W_Sleep-Glass_A69_Branch_Cross_101.asset"), new[] { sg1 }, kioskSprite, white);
-            StoryPanel sg3 = MakePanel(parent, "SG3", "SLEEPERS x GLASS", new Vector2(-15.0f, -32.2f),
+            StoryPanel sg3 = MakePanel(parent, "SG3", "SLEEPERS x GLASS", new Vector2(-22.0f, -37.2f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Sleepers_x_GlassWedge/2W_Sleep-Glass_A73_Branch_UShape_133.asset"), new[] { sg2 }, kioskSprite, white);
-            StorySet setStarSG = MakeSet(parent, "Set_Star_SG", "Sleepers x Glass", new[] { sg1, sg2, sg3 }, new Vector2(-11.92f, -28.05f), StoryRooms.SleepGlassTint, white);
+            StorySet setStarSG = MakeSet(parent, "Set_Star_SG", "Sleepers x Glass", new[] { sg1, sg2, sg3 }, new Vector2(-22.4f, -33.05f), StoryRooms.SleepGlassTint, white);
 
-            MakeCable(parent, "Cable_S4_SG", s4, new[] { s4.Position, new Vector2(-6.5f, -20.5f), new Vector2(-6.5f, -32.2f), new Vector2(-8.0f, -32.2f) }, cableSprite);
-            MakeCable(parent, "Cable_D5_SG", d5, new[] { d5.Position, new Vector2(-16.5f, -22.2f), new Vector2(-16.5f, -29.2f), new Vector2(-8.0f, -29.2f), new Vector2(-8.0f, -32.2f) }, cableSprite);
-            MakeCable(parent, "Cable_SG1_SG2", sg1, new[] { new Vector2(-8.0f, -32.2f), new Vector2(-11.5f, -32.2f) }, cableSprite);
-            MakeCable(parent, "Cable_SG2_SG3", sg2, new[] { new Vector2(-11.5f, -32.2f), new Vector2(-15.0f, -32.2f) }, cableSprite);
+            MakeCable(parent, "Cable_S4_SG", s4, new[] { s4.Position, new Vector2(0f, -25.5f), new Vector2(-18.2f, -25.5f), new Vector2(-18.2f, -37.2f), new Vector2(-15.0f, -37.2f) }, cableSprite);
+            MakeCable(parent, "Cable_D5_SG", d5, new[] { d5.Position, new Vector2(-18.8f, -25.5f), new Vector2(-18.8f, -37.2f), new Vector2(-15.0f, -37.2f) }, cableSprite);
+            MakeCable(parent, "Cable_SG1_SG2", sg1, new[] { new Vector2(-15.0f, -37.2f), new Vector2(-18.5f, -37.2f) }, cableSprite);
+            MakeCable(parent, "Cable_SG2_SG3", sg2, new[] { new Vector2(-18.5f, -37.2f), new Vector2(-22.0f, -37.2f) }, cableSprite);
 
-            // ---- 2B. Echoes x Glass (-28.5, -31.5), 14x8 [x: -35.5..-21.5, y: -35.5..-27.5] (South gap at -28.5 -> South 3-Way Confluence)
-            makeSouthDrop("EGE", -23.5f, StoryRooms.EchoGlassTint, new[] { setOneWay, setEcho });
-            makeSouthDrop("EGW", -33.5f, StoryRooms.EchoGlassTint, new[] { setOneWay, setEcho });
-            MakeFloor(parent, "Floor_StarEG", new Vector2(-28.5f, -31.5f), new Vector2(14f, 8f), floorSprite, floorTint(StoryRooms.EchoGlassTint));
-            MakePointLight(parent, "Light_StarEG", new Vector2(-28.5f, -31.5f), 8.5f, 0.9f, StoryRooms.EchoGlassTint, false);
-            MakeWall(parent, "Wall_StarEG_NW", new Vector2(-35.45f, -27.25f), new Vector2(0.9f, 0.8f), wallN);
-            MakeWall(parent, "Wall_StarEG_NM", new Vector2(-28.5f, -27.25f), new Vector2(7.0f, 0.8f), wallN);
-            MakeWall(parent, "Wall_StarEG_NE", new Vector2(-21.55f, -27.25f), new Vector2(0.9f, 0.8f), wallN);
-            MakeWall(parent, "Wall_StarEG_SW", new Vector2(-32.95f, -35.75f), new Vector2(5.9f, 0.8f), wallS);
-            MakeWall(parent, "Wall_StarEG_SE", new Vector2(-24.05f, -35.75f), new Vector2(5.9f, 0.8f), wallS);
-            MakeWall(parent, "Wall_StarEG_W", new Vector2(-35.75f, -31.5f), new Vector2(0.8f, 8.8f), wallW);
-            MakeWall(parent, "Wall_StarEG_E", new Vector2(-21.25f, -31.5f), new Vector2(0.8f, 8.8f), wallE);
+            // ---- 2B. South-Center: Echoes x Glass (0, -36.5), 13x8 [x: -6.5..6.5, y: -40.5..-32.5]
+            makeSouthDrop("EG", 0f, StoryRooms.EchoGlassTint, new[] { setOneWay, setEcho });
+            MakeFloor(parent, "Floor_StarEG", new Vector2(0f, -36.5f), new Vector2(13f, 8f), floorSprite, floorTint(StoryRooms.EchoGlassTint));
+            MakePointLight(parent, "Light_StarEG", new Vector2(0f, -36.5f), 8.5f, 0.9f, StoryRooms.EchoGlassTint, false);
+            MakeWall(parent, "Wall_StarEG_NW", new Vector2(-4.125f, -32.25f), new Vector2(5.25f, 0.8f), wallN);
+            MakeWall(parent, "Wall_StarEG_NE", new Vector2(4.125f, -32.25f), new Vector2(5.25f, 0.8f), wallN);
+            MakeWall(parent, "Wall_StarEG_SW", new Vector2(-4.125f, -40.75f), new Vector2(5.25f, 0.8f), wallS);
+            MakeWall(parent, "Wall_StarEG_SE", new Vector2(4.125f, -40.75f), new Vector2(5.25f, 0.8f), wallS);
+            MakeWall(parent, "Wall_StarEG_WN", new Vector2(-6.75f, -33.575f), new Vector2(0.8f, 2.85f), wallW);
+            MakeWall(parent, "Wall_StarEG_WS", new Vector2(-6.75f, -39.425f), new Vector2(0.8f, 2.85f), wallW);
+            MakeWall(parent, "Wall_StarEG_EN", new Vector2(6.75f, -33.575f), new Vector2(0.8f, 2.85f), wallE);
+            MakeWall(parent, "Wall_StarEG_ES", new Vector2(6.75f, -39.425f), new Vector2(0.8f, 2.85f), wallE);
 
-            StoryPanel eg1 = MakePanel(parent, "EG1", "ECHOES x GLASS", new Vector2(-24.5f, -31.5f),
+            StoryPanel eg1 = MakePanel(parent, "EG1", "ECHOES x GLASS", new Vector2(-3.8f, -35.2f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Echoes_x_GlassWedge/2W_Echo-Glass_A59_Route_LShape_208.asset"), null, kioskSprite, white);
             eg1.poweredBySets = new[] { setOneWay, setEcho };
-            StoryPanel eg2 = MakePanel(parent, "EG2", "ECHOES x GLASS", new Vector2(-28.5f, -29.6f),
+            StoryPanel eg2 = MakePanel(parent, "EG2", "ECHOES x GLASS", new Vector2(3.8f, -35.2f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Echoes_x_GlassWedge/2W_Echo-Glass_A60_Predict_UShape_206.asset"), new[] { eg1 }, kioskSprite, white);
-            StoryPanel eg3 = MakePanel(parent, "EG3", "ECHOES x GLASS", new Vector2(-32.5f, -31.5f),
+            StoryPanel eg3 = MakePanel(parent, "EG3", "ECHOES x GLASS", new Vector2(3.8f, -38.5f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Echoes_x_GlassWedge/2W_Echo-Glass_A63_Route_Cross_205.asset"), new[] { eg2 }, kioskSprite, white);
-            StorySet setStarEG = MakeSet(parent, "Set_Star_EG", "Echoes x Glass", new[] { eg1, eg2, eg3 }, new Vector2(-28.92f, -28.05f), StoryRooms.EchoGlassTint, white);
+            StorySet setStarEG = MakeSet(parent, "Set_Star_EG", "Echoes x Glass", new[] { eg1, eg2, eg3 }, new Vector2(-4.8f, -33.05f), StoryRooms.EchoGlassTint, white);
 
-            MakeCable(parent, "Cable_D5_EG", d5, new[] { d5.Position, new Vector2(-23.5f, -22.2f), new Vector2(-23.5f, -31.5f), new Vector2(-24.5f, -31.5f) }, cableSprite);
-            MakeCable(parent, "Cable_K5_EG", k5, new[] { k5.Position, new Vector2(-33.5f, -22.2f), new Vector2(-33.5f, -28.6f), new Vector2(-24.5f, -28.6f), new Vector2(-24.5f, -31.5f) }, cableSprite);
-            MakeCable(parent, "Cable_EG1_EG2", eg1, new[] { new Vector2(-24.5f, -31.5f), new Vector2(-28.5f, -31.5f), new Vector2(-28.5f, -29.6f) }, cableSprite);
-            MakeCable(parent, "Cable_EG2_EG3", eg2, new[] { new Vector2(-28.5f, -29.6f), new Vector2(-28.5f, -31.5f), new Vector2(-32.5f, -31.5f) }, cableSprite);
+            MakeCable(parent, "Cable_D5_EG", d5, new[] { d5.Position, new Vector2(-17f, -27.2f), new Vector2(-0.5f, -27.2f), new Vector2(-0.5f, -35.2f), new Vector2(-3.8f, -35.2f) }, cableSprite);
+            MakeCable(parent, "Cable_K5_EG", k5, new[] { k5.Position, new Vector2(17f, -27.2f), new Vector2(0.5f, -27.2f), new Vector2(0.5f, -35.2f), new Vector2(-3.8f, -35.2f) }, cableSprite);
+            MakeCable(parent, "Cable_EG1_EG2", eg1, new[] { new Vector2(-3.8f, -35.2f), new Vector2(3.8f, -35.2f) }, cableSprite);
+            MakeCable(parent, "Cable_EG2_EG3", eg2, new[] { new Vector2(3.8f, -35.2f), new Vector2(3.8f, -38.5f) }, cableSprite);
 
-            // ---- 2C. Clockwork x Echoes (-45.5, -31.5), 14x8 [x: -52.5..-38.5, y: -35.5..-27.5]
-            makeSouthDrop("CEE", -40.5f, StoryRooms.ClockEchoTint, new[] { setEcho, setCog });
-            makeSouthDrop("CEW", -50.5f, StoryRooms.ClockEchoTint, new[] { setEcho, setCog });
-            MakeFloor(parent, "Floor_StarCE", new Vector2(-45.5f, -31.5f), new Vector2(14f, 8f), floorSprite, floorTint(StoryRooms.ClockEchoTint));
-            MakePointLight(parent, "Light_StarCE", new Vector2(-45.5f, -31.5f), 8.5f, 0.9f, StoryRooms.ClockEchoTint, false);
-            MakeWall(parent, "Wall_StarCE_NW", new Vector2(-52.45f, -27.25f), new Vector2(0.9f, 0.8f), wallN);
-            MakeWall(parent, "Wall_StarCE_NM", new Vector2(-45.5f, -27.25f), new Vector2(7.0f, 0.8f), wallN);
-            MakeWall(parent, "Wall_StarCE_NE", new Vector2(-38.55f, -27.25f), new Vector2(0.9f, 0.8f), wallN);
-            MakeWall(parent, "Wall_StarCE_S", new Vector2(-45.5f, -35.75f), new Vector2(14.8f, 0.8f), wallS);
-            MakeWall(parent, "Wall_StarCE_W", new Vector2(-52.75f, -31.5f), new Vector2(0.8f, 8.8f), wallW);
-            MakeWall(parent, "Wall_StarCE_E", new Vector2(-38.25f, -31.5f), new Vector2(0.8f, 8.8f), wallE);
+            // ---- 2C. South-East: Clockwork x Echoes (+18.5, -36.5), 13x8 [x: 12..25, y: -40.5..-32.5] (Exact East mirror of Sleepers x Glass!)
+            makeSouthDrop("CE", 18.5f, StoryRooms.ClockEchoTint, new[] { setEcho, setCog });
+            MakeFloor(parent, "Floor_StarCE", new Vector2(18.5f, -36.5f), new Vector2(13f, 8f), floorSprite, floorTint(StoryRooms.ClockEchoTint));
+            MakePointLight(parent, "Light_StarCE", new Vector2(18.5f, -36.5f), 8.5f, 0.9f, StoryRooms.ClockEchoTint, false);
+            MakeWall(parent, "Wall_StarCE_NW", new Vector2(14.375f, -32.25f), new Vector2(5.25f, 0.8f), wallN);
+            MakeWall(parent, "Wall_StarCE_NE", new Vector2(22.625f, -32.25f), new Vector2(5.25f, 0.8f), wallN);
+            MakeWall(parent, "Wall_StarCE_S", new Vector2(18.5f, -40.75f), new Vector2(13.8f, 0.8f), wallS);
+            MakeWall(parent, "Wall_StarCE_E", new Vector2(25.25f, -36.5f), new Vector2(0.8f, 8.8f), wallE);
+            MakeWall(parent, "Wall_StarCE_WN", new Vector2(11.75f, -33.575f), new Vector2(0.8f, 2.85f), wallW);
+            MakeWall(parent, "Wall_StarCE_WS", new Vector2(11.75f, -39.425f), new Vector2(0.8f, 2.85f), wallW);
 
-            StoryPanel ce1 = MakePanel(parent, "CE1", "CLOCKWORK x ECHOES", new Vector2(-42.0f, -32.2f),
+            StoryPanel ce1 = MakePanel(parent, "CE1", "CLOCKWORK x ECHOES", new Vector2(15.0f, -37.2f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Clockwork_x_Echoes/2W_Clock-Echo_A58_Predict_UShape_189.asset"), null, kioskSprite, white);
             ce1.poweredBySets = new[] { setEcho, setCog };
-            StoryPanel ce2 = MakePanel(parent, "CE2", "CLOCKWORK x ECHOES", new Vector2(-45.5f, -32.2f),
+            StoryPanel ce2 = MakePanel(parent, "CE2", "CLOCKWORK x ECHOES", new Vector2(18.5f, -37.2f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Clockwork_x_Echoes/2W_Clock-Echo_A71_Route_Notch_191.asset"), new[] { ce1 }, kioskSprite, white);
-            StoryPanel ce3 = MakePanel(parent, "CE3", "CLOCKWORK x ECHOES", new Vector2(-49.0f, -32.2f),
+            StoryPanel ce3 = MakePanel(parent, "CE3", "CLOCKWORK x ECHOES", new Vector2(22.0f, -37.2f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/2_Intersections/Clockwork_x_Echoes/2W_Clock-Echo_A72_Route_Cross_188.asset"), new[] { ce2 }, kioskSprite, white);
-            StorySet setStarCE = MakeSet(parent, "Set_Star_CE", "Clockwork x Echoes", new[] { ce1, ce2, ce3 }, new Vector2(-45.92f, -28.05f), StoryRooms.ClockEchoTint, white);
+            StorySet setStarCE = MakeSet(parent, "Set_Star_CE", "Clockwork x Echoes", new[] { ce1, ce2, ce3 }, new Vector2(21.4f, -33.05f), StoryRooms.ClockEchoTint, white);
 
-            MakeCable(parent, "Cable_K5_CE", k5, new[] { k5.Position, new Vector2(-40.5f, -22.2f), new Vector2(-40.5f, -32.2f), new Vector2(-42.0f, -32.2f) }, cableSprite);
-            MakeCable(parent, "Cable_Q4_CE", q4, new[] { q4.Position, new Vector2(-50.5f, -22.2f), new Vector2(-50.5f, -29.2f), new Vector2(-42.0f, -29.2f), new Vector2(-42.0f, -32.2f) }, cableSprite);
-            MakeCable(parent, "Cable_CE1_CE2", ce1, new[] { new Vector2(-42.0f, -32.2f), new Vector2(-45.5f, -32.2f) }, cableSprite);
-            MakeCable(parent, "Cable_CE2_CE3", ce2, new[] { new Vector2(-45.5f, -32.2f), new Vector2(-49.0f, -32.2f) }, cableSprite);
+            MakeCable(parent, "Cable_K5_CE", k5, new[] { k5.Position, new Vector2(18.2f, -25.5f), new Vector2(18.2f, -37.2f), new Vector2(15.0f, -37.2f) }, cableSprite);
+            MakeCable(parent, "Cable_Q4_CE", q4, new[] { q4.Position, new Vector2(18.8f, -25.5f), new Vector2(18.8f, -37.2f), new Vector2(15.0f, -37.2f) }, cableSprite);
+            MakeCable(parent, "Cable_CE1_CE2", ce1, new[] { new Vector2(15.0f, -37.2f), new Vector2(18.5f, -37.2f) }, cableSprite);
+            MakeCable(parent, "Cable_CE2_CE3", ce2, new[] { new Vector2(18.5f, -37.2f), new Vector2(22.0f, -37.2f) }, cableSprite);
 
-            // ---- 2D. South 3-Way Confluence (-28.5, -44.0), 16x8 [x: -36.5..-20.5, y: -48..-40]
-            MakeFloor(parent, "Floor_StarSouthCorr", new Vector2(-28.5f, -37.75f), new Vector2(4f, 4.75f), floorSprite, floorTint(StoryRooms.SouthTriadTint));
-            MakeWall(parent, "Wall_StarSouthCorr_W", new Vector2(-30.25f, -37.75f), new Vector2(0.6f, 4.0f), wallW);
-            MakeWall(parent, "Wall_StarSouthCorr_E", new Vector2(-26.75f, -37.75f), new Vector2(0.6f, 4.0f), wallE);
-            StoryDoor dSouthTriad = MakeDoor(parent, "Door_Star_SouthTriad", new Vector2(-28.5f, -37.75f), new Vector2(3f, 0.6f), null, doorSprite);
+            // Symmetrical horizontal corridors linking Sleepers x Glass <-> Echoes x Glass <-> Clockwork x Echoes
+            MakeFloor(parent, "Floor_StarSGEGCorr", new Vector2(-9.25f, -36.5f), new Vector2(5.9f, 4f), floorSprite, floorTint(StoryRooms.EchoGlassTint));
+            MakeWall(parent, "Wall_StarSGEGCorr_N", new Vector2(-9.25f, -34.7f), new Vector2(5.1f, 0.6f), wallN);
+            MakeWall(parent, "Wall_StarSGEGCorr_S", new Vector2(-9.25f, -38.3f), new Vector2(5.1f, 0.6f), wallS);
+            StoryDoor dSGEG = MakeDoor(parent, "Door_Star_SG_EG", new Vector2(-9.25f, -36.5f), new Vector2(0.6f, 3f), null, doorSprite);
+            dSGEG.requiresSets = new[] { setStarSG, setStarEG };
+
+            MakeFloor(parent, "Floor_StarCEEGCorr", new Vector2(9.25f, -36.5f), new Vector2(5.9f, 4f), floorSprite, floorTint(StoryRooms.EchoGlassTint));
+            MakeWall(parent, "Wall_StarCEEGCorr_N", new Vector2(9.25f, -34.7f), new Vector2(5.1f, 0.6f), wallN);
+            MakeWall(parent, "Wall_StarCEEGCorr_S", new Vector2(9.25f, -38.3f), new Vector2(5.1f, 0.6f), wallS);
+            StoryDoor dCEEG = MakeDoor(parent, "Door_Star_CE_EG", new Vector2(9.25f, -36.5f), new Vector2(0.6f, 3f), null, doorSprite);
+            dCEEG.requiresSets = new[] { setStarCE, setStarEG };
+
+            // ---- 2D. South Apex: South 3-Way Confluence (0, -48.5), 16x8 [x: -8..8, y: -52.5..-44.5]
+            MakeFloor(parent, "Floor_StarSouthCorr", new Vector2(0f, -42.5f), new Vector2(4f, 4.75f), floorSprite, floorTint(StoryRooms.SouthTriadTint));
+            MakeWall(parent, "Wall_StarSouthCorr_W", new Vector2(-1.75f, -42.5f), new Vector2(0.6f, 4.0f), wallW);
+            MakeWall(parent, "Wall_StarSouthCorr_E", new Vector2(1.75f, -42.5f), new Vector2(0.6f, 4.0f), wallE);
+            StoryDoor dSouthTriad = MakeDoor(parent, "Door_Star_SouthTriad", new Vector2(0f, -42.5f), new Vector2(3f, 0.6f), null, doorSprite);
             dSouthTriad.requiresSets = new[] { setStarSG, setStarEG, setStarCE };
 
-            MakeFloor(parent, "Floor_StarSouthTriad", new Vector2(-28.5f, -44.0f), new Vector2(16f, 8f), floorSprite, floorTint(StoryRooms.SouthTriadTint));
-            MakePointLight(parent, "Light_StarSouthTriad", new Vector2(-28.5f, -44.0f), 9.5f, 1.05f, StoryRooms.SouthTriadTint, false);
-            MakeWall(parent, "Wall_StarSouth_NW", new Vector2(-33.45f, -39.75f), new Vector2(6.9f, 0.8f), wallN);
-            MakeWall(parent, "Wall_StarSouth_NE", new Vector2(-23.55f, -39.75f), new Vector2(6.9f, 0.8f), wallN);
-            MakeWall(parent, "Wall_StarSouth_S", new Vector2(-28.5f, -48.25f), new Vector2(16.8f, 0.8f), wallS);
-            MakeWall(parent, "Wall_StarSouth_W", new Vector2(-36.75f, -44.0f), new Vector2(0.8f, 8.8f), wallW);
-            MakeWall(parent, "Wall_StarSouth_E", new Vector2(-20.25f, -44.0f), new Vector2(0.8f, 8.8f), wallE);
+            MakeFloor(parent, "Floor_StarSouthTriad", new Vector2(0f, -48.5f), new Vector2(16f, 8f), floorSprite, floorTint(StoryRooms.SouthTriadTint));
+            MakePointLight(parent, "Light_StarSouthTriad", new Vector2(0f, -48.5f), 9.5f, 1.05f, StoryRooms.SouthTriadTint, false);
+            MakeWall(parent, "Wall_StarSouth_NW", new Vector2(-4.95f, -44.25f), new Vector2(6.9f, 0.8f), wallN);
+            MakeWall(parent, "Wall_StarSouth_NE", new Vector2(4.95f, -44.25f), new Vector2(6.9f, 0.8f), wallN);
+            MakeWall(parent, "Wall_StarSouth_S", new Vector2(0f, -52.75f), new Vector2(16.8f, 0.8f), wallS);
+            MakeWall(parent, "Wall_StarSouth_W", new Vector2(-8.25f, -48.5f), new Vector2(0.8f, 8.8f), wallW);
+            MakeWall(parent, "Wall_StarSouth_E", new Vector2(8.25f, -48.5f), new Vector2(0.8f, 8.8f), wallE);
 
-            StoryPanel st1 = MakePanel(parent, "ST1", "SOUTH CONFLUENCE", new Vector2(-24.0f, -45.0f),
+            StoryPanel st1 = MakePanel(parent, "ST1", "SOUTH CONFLUENCE", new Vector2(-4.5f, -48.5f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/3_Confluences/Sleepers_x_Echoes_x_GlassWedge/3W_Sleep-Echo-Glass_A70_Route_UShape_071.asset"), null, kioskSprite, white);
             st1.poweredBySets = new[] { setStarSG, setStarEG, setStarCE };
-            StoryPanel st2 = MakePanel(parent, "ST2", "SOUTH CONFLUENCE", new Vector2(-28.5f, -45.0f),
+            StoryPanel st2 = MakePanel(parent, "ST2", "SOUTH CONFLUENCE", new Vector2(0f, -48.5f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/3_Confluences/Clockwork_x_Sleepers_x_GlassWedge/3W_Clock-Sleep-Glass_S98_Route_Ring_130.asset"), new[] { st1 }, kioskSprite, white);
-            StoryPanel st3 = MakePanel(parent, "ST3", "SOUTH CONFLUENCE", new Vector2(-33.0f, -45.0f),
+            StoryPanel st3 = MakePanel(parent, "ST3", "SOUTH CONFLUENCE", new Vector2(4.5f, -48.5f),
                 LoadBankPuzzle("Assets/Levels/MyPuzzles/Bank/3_Confluences/Clockwork_x_Sleepers_x_GlassWedge/3W_Clock-Sleep-Glass_S100_Branch_Notch_065.asset"), new[] { st2 }, kioskSprite, white);
-            MakeSet(parent, "Set_Star_SouthTriad", "South Confluence", new[] { st1, st2, st3 }, new Vector2(-28.92f, -40.55f), StoryRooms.SouthTriadTint, white);
+            MakeSet(parent, "Set_Star_SouthTriad", "South Confluence", new[] { st1, st2, st3 }, new Vector2(-4.8f, -45.05f), StoryRooms.SouthTriadTint, white);
 
-            MakeCable(parent, "Cable_SG3_Triad", sg3, new[] { new Vector2(-15.0f, -32.2f), new Vector2(-15.0f, -34.8f), new Vector2(-28.0f, -34.8f), new Vector2(-28.0f, -37.75f) }, cableSprite);
-            MakeCable(parent, "Cable_EG3_Triad", eg3, new[] { new Vector2(-32.5f, -31.5f), new Vector2(-28.5f, -31.5f), new Vector2(-28.5f, -45.0f), new Vector2(-24.0f, -45.0f) }, cableSprite);
-            MakeCable(parent, "Cable_CE3_Triad", ce3, new[] { new Vector2(-49.0f, -32.2f), new Vector2(-49.0f, -34.8f), new Vector2(-29.0f, -34.8f), new Vector2(-29.0f, -37.75f) }, cableSprite);
-            MakeCable(parent, "Cable_ST1_ST2", st1, new[] { new Vector2(-24.0f, -45.0f), new Vector2(-28.5f, -45.0f) }, cableSprite);
-            MakeCable(parent, "Cable_ST2_ST3", st2, new[] { new Vector2(-28.5f, -45.0f), new Vector2(-33.0f, -45.0f) }, cableSprite);
+            MakeCable(parent, "Cable_SG3_Triad", sg3, new[] { new Vector2(-22.0f, -37.2f), new Vector2(-22.0f, -36.5f), new Vector2(-0.5f, -36.5f), new Vector2(-0.5f, -42.5f) }, cableSprite);
+            MakeCable(parent, "Cable_EG3_Triad", eg3, new[] { new Vector2(3.8f, -38.5f), new Vector2(0f, -38.5f), new Vector2(0f, -46.8f), new Vector2(-4.5f, -46.8f), new Vector2(-4.5f, -48.5f) }, cableSprite);
+            MakeCable(parent, "Cable_CE3_Triad", ce3, new[] { new Vector2(22.0f, -37.2f), new Vector2(22.0f, -36.5f), new Vector2(0.5f, -36.5f), new Vector2(0.5f, -42.5f) }, cableSprite);
+            MakeCable(parent, "Cable_ST1_ST2", st1, new[] { new Vector2(-4.5f, -48.5f), new Vector2(0f, -48.5f) }, cableSprite);
+            MakeCable(parent, "Cable_ST2_ST3", st2, new[] { new Vector2(0f, -48.5f), new Vector2(4.5f, -48.5f) }, cableSprite);
         }
 
         private static void BuildFacility(Font font)
@@ -1190,16 +1228,16 @@ namespace LaserTrace.EditorTools
 
             // Vault II: a north chamber (via Door_VaultN) and a south chamber (via Door_VaultS), chosen with branch panel B1
             MakeFloor(env.transform, "Floor_VaultN", new Vector2(18.5f, -9.25f), new Vector2(9f, 5.5f), floorSprite, vaultTint);
-            MakeFloor(env.transform, "Floor_VaultS", new Vector2(9.5f, -15.6f), new Vector2(8f, 7.2f), floorSprite, vaultTint);
+            MakeFloor(env.transform, "Floor_VaultS", new Vector2(9.5f, -15.1f), new Vector2(8f, 6.2f), floorSprite, vaultTint);
 
-            // Tutorial Annex: a corridor and three chambers west of the Entrance, one per three-panel set
+            // Tutorial Annex: three chambers aligned directly beneath Mirror Hall (-16, -29, -42)
             Color tutorialTint = new Color(0.82f, 1f, 0.82f, 1f);
             MakeFloor(env.transform, "Floor_AnnexCorr0", new Vector2(-7.7f, -6f), new Vector2(5.6f, 4f), floorSprite, tutorialTint);
             MakeFloor(env.transform, "Floor_AnnexA", new Vector2(-16f, -7f), new Vector2(10f, 8f), floorSprite, tutorialTint);
-            MakeFloor(env.transform, "Floor_AnnexCorr1", new Vector2(-23.5f, -6f), new Vector2(5f, 4f), floorSprite, tutorialTint);
-            MakeFloor(env.transform, "Floor_AnnexB", new Vector2(-31f, -7f), new Vector2(10f, 8f), floorSprite, tutorialTint);
-            MakeFloor(env.transform, "Floor_AnnexCorr2", new Vector2(-38.5f, -6f), new Vector2(5f, 4f), floorSprite, tutorialTint);
-            MakeFloor(env.transform, "Floor_AnnexC", new Vector2(-46f, -7f), new Vector2(10f, 8f), floorSprite, tutorialTint);
+            MakeFloor(env.transform, "Floor_AnnexCorr1", new Vector2(-22.5f, -6f), new Vector2(3.6f, 4f), floorSprite, tutorialTint);
+            MakeFloor(env.transform, "Floor_AnnexB", new Vector2(-29f, -7f), new Vector2(10f, 8f), floorSprite, tutorialTint);
+            MakeFloor(env.transform, "Floor_AnnexCorr2", new Vector2(-35.5f, -6f), new Vector2(3.6f, 4f), floorSprite, tutorialTint);
+            MakeFloor(env.transform, "Floor_AnnexC", new Vector2(-42f, -7f), new Vector2(10f, 8f), floorSprite, tutorialTint);
 
             // Perimeter Walls with Colliders
             // Entrance
@@ -1272,43 +1310,44 @@ namespace LaserTrace.EditorTools
             MakeWall(env.transform, "Wall_EastCorr_N", new Vector2(8.25f, 7.8f), new Vector2(4.5f, 0.6f), wallSpriteN);
             MakeWall(env.transform, "Wall_EastCorr_S", new Vector2(8.25f, 4.2f), new Vector2(4.5f, 0.6f), wallSpriteS);
 
-            // Relay: North gap at x = 16 ([14.5, 17.5] -> Pure Prism Spoke), East gaps at y = 13.0 ([11.8, 14.2] -> Relay x Prism) and y = 8.4 ([7.2, 9.6] -> Relay x Clockwork)
+            // Relay: North gap at x = 16 ([14.5, 17.5] -> Pure Prism Spoke), East gap at y = 8.7 ([7.5, 9.9] -> Relay x Clockwork)
             MakeWall(env.transform, "Wall_Relay_NW", new Vector2(12.625f, 16.25f), new Vector2(3.75f, 0.8f), wallSpriteN);
             MakeWall(env.transform, "Wall_Relay_NE", new Vector2(19.375f, 16.25f), new Vector2(3.75f, 0.8f), wallSpriteN);
-            MakeWall(env.transform, "Wall_Relay_E_Top", new Vector2(21.25f, 15.225f), new Vector2(0.8f, 2.05f), wallSpriteE);
-            MakeWall(env.transform, "Wall_Relay_E_Mid", new Vector2(21.25f, 10.7f), new Vector2(0.8f, 2.2f), wallSpriteE);
-            MakeWall(env.transform, "Wall_Relay_E_Bot", new Vector2(21.25f, 6.475f), new Vector2(0.8f, 1.45f), wallSpriteE);
+            MakeWall(env.transform, "Wall_Relay_E_Top", new Vector2(21.25f, 13.075f), new Vector2(0.8f, 6.35f), wallSpriteE);
+            MakeWall(env.transform, "Wall_Relay_E_Bot", new Vector2(21.25f, 6.625f), new Vector2(0.8f, 1.75f), wallSpriteE);
             MakeWall(env.transform, "Wall_Relay_W", new Vector2(10.75f, 12.5f), new Vector2(0.8f, 7.5f), wallSpriteW);
 
-            // Clockwork: East gap at y = 1.0 ([-0.3, 2.3] -> Relay x Clockwork)
+            // Clockwork: East gap at y = 3.3 ([2.1, 4.5] -> Relay x Clockwork)
             MakeWall(env.transform, "Wall_Clock_S", new Vector2(16f, -4.25f), new Vector2(10.5f, 0.8f), wallSpriteS);
-            MakeWall(env.transform, "Wall_Clock_E_Top", new Vector2(21.25f, 4.275f), new Vector2(0.8f, 3.95f), wallSpriteE);
-            MakeWall(env.transform, "Wall_Clock_E_Bot", new Vector2(21.25f, -2.275f), new Vector2(0.8f, 3.95f), wallSpriteE);
+            MakeWall(env.transform, "Wall_Clock_E_Top", new Vector2(21.25f, 5.375f), new Vector2(0.8f, 1.75f), wallSpriteE);
+            MakeWall(env.transform, "Wall_Clock_E_Bot", new Vector2(21.25f, -1.075f), new Vector2(0.8f, 6.35f), wallSpriteE);
             MakeWall(env.transform, "Wall_Clock_W", new Vector2(10.75f, -0.5f), new Vector2(0.8f, 7.5f), wallSpriteW);
 
-            // Tower Corr & Chamber (East wall split around y = 25.0 [23.5, 26.5] -> Pure Prism Spoke)
+            // Tower Corr & Chamber (Symmetrical doorways: West y=22 -> Clockwork x Prism, East y=22 -> Pure Prism Spoke, North x=0 -> Singularity Core)
             MakeWall(env.transform, "Wall_TowerCorr_W", new Vector2(-1.75f, 14.25f), new Vector2(0.6f, 4.5f), wallSpriteW);
             MakeWall(env.transform, "Wall_TowerCorr_E", new Vector2(1.75f, 14.25f), new Vector2(0.6f, 4.5f), wallSpriteE);
 
             MakeWall(env.transform, "Wall_Tower_SW", new Vector2(-4.25f, 16.25f), new Vector2(4.5f, 0.8f), wallSpriteS);
             MakeWall(env.transform, "Wall_Tower_SE", new Vector2(4.25f, 16.25f), new Vector2(4.5f, 0.8f), wallSpriteS);
-            MakeWall(env.transform, "Wall_Tower_W", new Vector2(-6.25f, 22f), new Vector2(0.8f, 12.5f), wallSpriteW);
-            MakeWall(env.transform, "Wall_Tower_E_Top", new Vector2(6.25f, 27.375f), new Vector2(0.8f, 1.75f), wallSpriteE);
-            MakeWall(env.transform, "Wall_Tower_E_Bot", new Vector2(6.25f, 19.625f), new Vector2(0.8f, 7.75f), wallSpriteE);
-            MakeWall(env.transform, "Wall_Tower_N", new Vector2(0f, 28.25f), new Vector2(12.5f, 0.8f), wallSpriteN);
+            MakeWall(env.transform, "Wall_Tower_W_Top", new Vector2(-6.25f, 25.875f), new Vector2(0.8f, 4.75f), wallSpriteW);
+            MakeWall(env.transform, "Wall_Tower_W_Bot", new Vector2(-6.25f, 18.125f), new Vector2(0.8f, 4.75f), wallSpriteW);
+            MakeWall(env.transform, "Wall_Tower_E_Top", new Vector2(6.25f, 25.875f), new Vector2(0.8f, 4.75f), wallSpriteE);
+            MakeWall(env.transform, "Wall_Tower_E_Bot", new Vector2(6.25f, 18.125f), new Vector2(0.8f, 4.75f), wallSpriteE);
+            MakeWall(env.transform, "Wall_Tower_NW", new Vector2(-4.0f, 28.25f), new Vector2(5.0f, 0.8f), wallSpriteN);
+            MakeWall(env.transform, "Wall_Tower_NE", new Vector2(4.0f, 28.25f), new Vector2(5.0f, 0.8f), wallSpriteN);
 
             // Vault II chambers
             MakeWall(env.transform, "Wall_VaultN_N", new Vector2(19.05f, -6.1f), new Vector2(9.5f, 0.8f), wallSpriteN);
             MakeWall(env.transform, "Wall_VaultN_S", new Vector2(19.05f, -12.4f), new Vector2(9.5f, 0.8f), wallSpriteS);
             MakeWall(env.transform, "Wall_VaultN_E", new Vector2(23.4f, -9.25f), new Vector2(0.8f, 7.1f), wallSpriteE);
-            MakeWall(env.transform, "Wall_VaultS_W", new Vector2(5.25f, -16.1f), new Vector2(0.8f, 7.6f), wallSpriteW);
-            MakeWall(env.transform, "Wall_VaultS_E", new Vector2(13.9f, -16.1f), new Vector2(0.8f, 7.6f), wallSpriteE);
-            MakeWall(env.transform, "Wall_VaultS_S", new Vector2(9.575f, -19.6f), new Vector2(9.45f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_VaultS_W", new Vector2(5.25f, -15.6f), new Vector2(0.8f, 6.6f), wallSpriteW);
+            MakeWall(env.transform, "Wall_VaultS_E", new Vector2(13.9f, -15.6f), new Vector2(0.8f, 6.6f), wallSpriteE);
+            MakeWall(env.transform, "Wall_VaultS_S", new Vector2(9.575f, -18.5f), new Vector2(9.45f, 0.8f), wallSpriteS);
 
             // Relay / Clockwork divider: until now one open space; branch panel B2 decides which wing is reachable
             MakeWall(env.transform, "Wall_RelayClock_Mid", new Vector2(15.725f, 6f), new Vector2(10.55f, 0.6f), wallSpriteN);
 
-            // Tutorial Annex walls (corridor 0, chamber A, corridor 1, chamber B, corridor 2, chamber C)
+            // Tutorial Annex walls (corridor 0, chamber A at -16, corridor 1, chamber B at -29, corridor 2, chamber C at -42)
             MakeWall(env.transform, "Wall_AnnexCorr0_N", new Vector2(-8f, -4.2f), new Vector2(5.5f, 0.6f), wallSpriteN);
             MakeWall(env.transform, "Wall_AnnexCorr0_S", new Vector2(-8f, -7.8f), new Vector2(5.5f, 0.6f), wallSpriteS);
             MakeWall(env.transform, "Wall_AnnexA_N", new Vector2(-16f, -2.75f), new Vector2(10.5f, 0.8f), wallSpriteN);
@@ -1317,21 +1356,21 @@ namespace LaserTrace.EditorTools
             MakeWall(env.transform, "Wall_AnnexA_ES", new Vector2(-10.75f, -9.575f), new Vector2(0.8f, 4.15f), wallSpriteE);
             MakeWall(env.transform, "Wall_AnnexA_WN", new Vector2(-21.25f, -3.425f), new Vector2(0.8f, 2.15f), wallSpriteW);
             MakeWall(env.transform, "Wall_AnnexA_WS", new Vector2(-21.25f, -9.575f), new Vector2(0.8f, 4.15f), wallSpriteW);
-            MakeWall(env.transform, "Wall_AnnexCorr1_N", new Vector2(-23.5f, -4.2f), new Vector2(4.5f, 0.6f), wallSpriteN);
-            MakeWall(env.transform, "Wall_AnnexCorr1_S", new Vector2(-23.5f, -7.8f), new Vector2(4.5f, 0.6f), wallSpriteS);
-            MakeWall(env.transform, "Wall_AnnexB_N", new Vector2(-31f, -2.75f), new Vector2(10.5f, 0.8f), wallSpriteN);
-            MakeWall(env.transform, "Wall_AnnexB_S", new Vector2(-31f, -11.25f), new Vector2(10.5f, 0.8f), wallSpriteS);
-            MakeWall(env.transform, "Wall_AnnexB_EN", new Vector2(-25.75f, -3.425f), new Vector2(0.8f, 2.15f), wallSpriteE);
-            MakeWall(env.transform, "Wall_AnnexB_ES", new Vector2(-25.75f, -9.575f), new Vector2(0.8f, 4.15f), wallSpriteE);
-            MakeWall(env.transform, "Wall_AnnexB_WN", new Vector2(-36.25f, -3.425f), new Vector2(0.8f, 2.15f), wallSpriteW);
-            MakeWall(env.transform, "Wall_AnnexB_WS", new Vector2(-36.25f, -9.575f), new Vector2(0.8f, 4.15f), wallSpriteW);
-            MakeWall(env.transform, "Wall_AnnexCorr2_N", new Vector2(-38.5f, -4.2f), new Vector2(4.5f, 0.6f), wallSpriteN);
-            MakeWall(env.transform, "Wall_AnnexCorr2_S", new Vector2(-38.5f, -7.8f), new Vector2(4.5f, 0.6f), wallSpriteS);
-            MakeWall(env.transform, "Wall_AnnexC_N", new Vector2(-46f, -2.75f), new Vector2(10.5f, 0.8f), wallSpriteN);
-            MakeWall(env.transform, "Wall_AnnexC_S", new Vector2(-46f, -11.25f), new Vector2(10.5f, 0.8f), wallSpriteS);
-            MakeWall(env.transform, "Wall_AnnexC_EN", new Vector2(-40.75f, -3.425f), new Vector2(0.8f, 2.15f), wallSpriteE);
-            MakeWall(env.transform, "Wall_AnnexC_ES", new Vector2(-40.75f, -9.575f), new Vector2(0.8f, 4.15f), wallSpriteE);
-            MakeWall(env.transform, "Wall_AnnexC_W", new Vector2(-51.25f, -7f), new Vector2(0.8f, 9.3f), wallSpriteW);
+            MakeWall(env.transform, "Wall_AnnexCorr1_N", new Vector2(-22.5f, -4.2f), new Vector2(3.0f, 0.6f), wallSpriteN);
+            MakeWall(env.transform, "Wall_AnnexCorr1_S", new Vector2(-22.5f, -7.8f), new Vector2(3.0f, 0.6f), wallSpriteS);
+            MakeWall(env.transform, "Wall_AnnexB_N", new Vector2(-29f, -2.75f), new Vector2(10.5f, 0.8f), wallSpriteN);
+            MakeWall(env.transform, "Wall_AnnexB_S", new Vector2(-29f, -11.25f), new Vector2(10.5f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_AnnexB_EN", new Vector2(-23.75f, -3.425f), new Vector2(0.8f, 2.15f), wallSpriteE);
+            MakeWall(env.transform, "Wall_AnnexB_ES", new Vector2(-23.75f, -9.575f), new Vector2(0.8f, 4.15f), wallSpriteE);
+            MakeWall(env.transform, "Wall_AnnexB_WN", new Vector2(-34.25f, -3.425f), new Vector2(0.8f, 2.15f), wallSpriteW);
+            MakeWall(env.transform, "Wall_AnnexB_WS", new Vector2(-34.25f, -9.575f), new Vector2(0.8f, 4.15f), wallSpriteW);
+            MakeWall(env.transform, "Wall_AnnexCorr2_N", new Vector2(-35.5f, -4.2f), new Vector2(3.0f, 0.6f), wallSpriteN);
+            MakeWall(env.transform, "Wall_AnnexCorr2_S", new Vector2(-35.5f, -7.8f), new Vector2(3.0f, 0.6f), wallSpriteS);
+            MakeWall(env.transform, "Wall_AnnexC_N", new Vector2(-42f, -2.75f), new Vector2(10.5f, 0.8f), wallSpriteN);
+            MakeWall(env.transform, "Wall_AnnexC_S", new Vector2(-42f, -11.25f), new Vector2(10.5f, 0.8f), wallSpriteS);
+            MakeWall(env.transform, "Wall_AnnexC_EN", new Vector2(-36.75f, -3.425f), new Vector2(0.8f, 2.15f), wallSpriteE);
+            MakeWall(env.transform, "Wall_AnnexC_ES", new Vector2(-36.75f, -9.575f), new Vector2(0.8f, 4.15f), wallSpriteE);
+            MakeWall(env.transform, "Wall_AnnexC_W", new Vector2(-47.25f, -7f), new Vector2(0.8f, 9.3f), wallSpriteW);
 
             // Mood Lights
             MakePointLight(env.transform, "Light_Entrance", new Vector2(0f, -6f), 7f, 0.9f, new Color(1f, 0.82f, 0.6f), false);
@@ -1345,10 +1384,10 @@ namespace LaserTrace.EditorTools
             MakePointLight(env.transform, "Light_Tower", new Vector2(0f, 22f), 10f, 1.3f, new Color(0.4f, 1f, 0.9f), false);
             MakePointLight(env.transform, "Light_Vault", new Vector2(9.5f, -9.25f), 6f, 0.9f, StoryRooms.VaultTint, true);
             MakePointLight(env.transform, "Light_VaultN", new Vector2(18.5f, -9.25f), 6.5f, 0.9f, StoryRooms.VaultTint, false);
-            MakePointLight(env.transform, "Light_VaultS", new Vector2(9.5f, -15.6f), 6f, 0.9f, StoryRooms.VaultTint, true);
+            MakePointLight(env.transform, "Light_VaultS", new Vector2(9.5f, -15.1f), 6f, 0.9f, StoryRooms.VaultTint, true);
             MakePointLight(env.transform, "Light_AnnexA", new Vector2(-16f, -7f), 7f, 0.85f, StoryRooms.TutorialTint, false);
-            MakePointLight(env.transform, "Light_AnnexB", new Vector2(-31f, -7f), 7f, 0.85f, StoryRooms.TutorialTint, false);
-            MakePointLight(env.transform, "Light_AnnexC", new Vector2(-46f, -7f), 7f, 0.85f, StoryRooms.TutorialTint, false);
+            MakePointLight(env.transform, "Light_AnnexB", new Vector2(-29f, -7f), 7f, 0.85f, StoryRooms.TutorialTint, false);
+            MakePointLight(env.transform, "Light_AnnexC", new Vector2(-42f, -7f), 7f, 0.85f, StoryRooms.TutorialTint, false);
 
             // Spawn Point
             var spawn = new GameObject("SpawnPoint");
@@ -1386,19 +1425,19 @@ namespace LaserTrace.EditorTools
             StoryPanel b1 = MakePanel(env.transform, "B1", "VAULT", new Vector2(8.2f, -9.25f), puzzleAssets["B1"], new[] { e1 }, kioskSprite, white);
             StoryPanel w1 = MakePanel(env.transform, "W1", "VAULT II", new Vector2(16.8f, -9.25f), puzzleAssets["W1"], new[] { b1 }, kioskSprite, white);
             StoryPanel w2 = MakePanel(env.transform, "W2", "VAULT II", new Vector2(20.5f, -9.25f), puzzleAssets["W2"], new[] { w1 }, kioskSprite, white);
-            StoryPanel w3 = MakePanel(env.transform, "W3", "VAULT II", new Vector2(8.2f, -16.2f), puzzleAssets["W3"], new[] { b1 }, kioskSprite, white);
-            StoryPanel w4 = MakePanel(env.transform, "W4", "VAULT II", new Vector2(11.4f, -16.2f), puzzleAssets["W4"], new[] { w3 }, kioskSprite, white);
+            StoryPanel w3 = MakePanel(env.transform, "W3", "VAULT II", new Vector2(8.2f, -15.6f), puzzleAssets["W3"], new[] { b1 }, kioskSprite, white);
+            StoryPanel w4 = MakePanel(env.transform, "W4", "VAULT II", new Vector2(11.4f, -15.6f), puzzleAssets["W4"], new[] { w3 }, kioskSprite, white);
 
-            // Tutorial Annex: three sets of three mirror-only panels, chain powered from E1
+            // Tutorial Annex: three sets of three mirror-only panels aligned beneath Mirror Hall (-16, -29, -42)
             StoryPanel t1 = MakePanel(env.transform, "T1", "TUTORIAL", new Vector2(-13f, -8.5f), puzzleAssets["T1"], new[] { e1 }, kioskSprite, white);
             StoryPanel t2 = MakePanel(env.transform, "T2", "TUTORIAL", new Vector2(-16f, -8.5f), puzzleAssets["T2"], new[] { t1 }, kioskSprite, white);
             StoryPanel t3 = MakePanel(env.transform, "T3", "TUTORIAL", new Vector2(-19f, -8.5f), puzzleAssets["T3"], new[] { t2 }, kioskSprite, white);
-            StoryPanel t4 = MakePanel(env.transform, "T4", "TUTORIAL", new Vector2(-28f, -8.5f), puzzleAssets["T4"], new[] { t3 }, kioskSprite, white);
-            StoryPanel t5 = MakePanel(env.transform, "T5", "TUTORIAL", new Vector2(-31f, -8.5f), puzzleAssets["T5"], new[] { t4 }, kioskSprite, white);
-            StoryPanel t6 = MakePanel(env.transform, "T6", "TUTORIAL", new Vector2(-34f, -8.5f), puzzleAssets["T6"], new[] { t5 }, kioskSprite, white);
-            StoryPanel t7 = MakePanel(env.transform, "T7", "TUTORIAL", new Vector2(-43f, -8.5f), puzzleAssets["T7"], new[] { t6 }, kioskSprite, white);
-            StoryPanel t8 = MakePanel(env.transform, "T8", "TUTORIAL", new Vector2(-46f, -8.5f), puzzleAssets["T8"], new[] { t7 }, kioskSprite, white);
-            StoryPanel t9 = MakePanel(env.transform, "T9", "TUTORIAL", new Vector2(-49f, -8.5f), puzzleAssets["T9"], new[] { t8 }, kioskSprite, white);
+            StoryPanel t4 = MakePanel(env.transform, "T4", "TUTORIAL", new Vector2(-26f, -8.5f), puzzleAssets["T4"], new[] { t3 }, kioskSprite, white);
+            StoryPanel t5 = MakePanel(env.transform, "T5", "TUTORIAL", new Vector2(-29f, -8.5f), puzzleAssets["T5"], new[] { t4 }, kioskSprite, white);
+            StoryPanel t6 = MakePanel(env.transform, "T6", "TUTORIAL", new Vector2(-32f, -8.5f), puzzleAssets["T6"], new[] { t5 }, kioskSprite, white);
+            StoryPanel t7 = MakePanel(env.transform, "T7", "TUTORIAL", new Vector2(-39f, -8.5f), puzzleAssets["T7"], new[] { t6 }, kioskSprite, white);
+            StoryPanel t8 = MakePanel(env.transform, "T8", "TUTORIAL", new Vector2(-42f, -8.5f), puzzleAssets["T8"], new[] { t7 }, kioskSprite, white);
+            StoryPanel t9 = MakePanel(env.transform, "T9", "TUTORIAL", new Vector2(-45f, -8.5f), puzzleAssets["T9"], new[] { t8 }, kioskSprite, white);
 
             // Sets: related panels grouped together; a row of lights on the wall shows progress
             StorySet setM1 = MakeSet(env.transform, "Set_Mirror1", "Mirror Turns", new[] { m1, m2 }, new Vector2(-13.4f, 10.45f), StoryRooms.MirrorTint, white);
@@ -1408,10 +1447,10 @@ namespace LaserTrace.EditorTools
             StorySet setClock = MakeSet(env.transform, "Set_Clockwork", "Clockwork", new[] { c1, c2, c3, c4 }, new Vector2(15.4f, -3.55f), StoryRooms.ClockworkTint, white);
             // The finale has no power until all three wings are finished (in any order).
             p1.poweredBySets = new[] { setM3, setRelay, setClock };
-            MakeSet(env.transform, "Set_Tower", "Five Floors", new[] { p1, p2, p3, p4, f1 }, new Vector2(-0.84f, 27.55f), StoryRooms.TowerTint, white);
+            MakeSet(env.transform, "Set_Tower", "Five Floors", new[] { p1, p2, p3, p4, f1 }, new Vector2(-4.8f, 27.55f), StoryRooms.TowerTint, white);
             MakeSet(env.transform, "Set_Bounce", "Bounce", new[] { t1, t2, t3 }, new Vector2(-16.4f, -3.55f), StoryRooms.TutorialTint, white);
-            MakeSet(env.transform, "Set_ReadTheRoom", "Read the Room", new[] { t4, t5, t6 }, new Vector2(-31.4f, -3.55f), StoryRooms.TutorialTint, white);
-            MakeSet(env.transform, "Set_Tap", "Tap", new[] { t7, t8, t9 }, new Vector2(-46.4f, -3.55f), StoryRooms.TutorialTint, white);
+            MakeSet(env.transform, "Set_ReadTheRoom", "Read the Room", new[] { t4, t5, t6 }, new Vector2(-29.4f, -3.55f), StoryRooms.TutorialTint, white);
+            MakeSet(env.transform, "Set_Tap", "Tap", new[] { t7, t8, t9 }, new Vector2(-42.4f, -3.55f), StoryRooms.TutorialTint, white);
             MakeSet(env.transform, "Set_VaultII", "Vault II", new[] { w1, w2, w3, w4 }, new Vector2(8.0f, -6.9f), StoryRooms.VaultTint, white);
 
             // Doors
@@ -1444,7 +1483,7 @@ namespace LaserTrace.EditorTools
             // Tutorial Annex doors: the way in opens with E1; each chamber's exit opens when its set is complete
             MakeDoor(env.transform, "Door_Annex", new Vector2(-5.25f, -6f), new Vector2(0.6f, 3f), new[] { e1 }, doorSprite);
             MakeDoor(env.transform, "Door_AnnexA", new Vector2(-21.25f, -6f), new Vector2(0.6f, 3f), new[] { t1, t2, t3 }, doorSprite);
-            MakeDoor(env.transform, "Door_AnnexB", new Vector2(-36.25f, -6f), new Vector2(0.6f, 3f), new[] { t4, t5, t6 }, doorSprite);
+            MakeDoor(env.transform, "Door_AnnexB", new Vector2(-34.25f, -6f), new Vector2(0.6f, 3f), new[] { t4, t5, t6 }, doorSprite);
 
             // Cables
             MakeCable(env.transform, "Cable_E1_Door", e1, new[] { new Vector2(0f, -2.5f), new Vector2(0f, -1.6f) }, cableSprite);
@@ -1476,10 +1515,10 @@ namespace LaserTrace.EditorTools
             // Vault II: B1's two conduits (only the chosen chamber is live) and the in-chamber chains
             StoryCable cVaultN = MakeCable(env.transform, "Cable_B1_North", b1, new[] { new Vector2(8.2f, -9.25f), new Vector2(16.8f, -9.25f) }, cableSprite);
             cVaultN.onlyWhenExit = 0;
-            StoryCable cVaultS = MakeCable(env.transform, "Cable_B1_South", b1, new[] { new Vector2(8.2f, -9.25f), new Vector2(8.2f, -16.2f) }, cableSprite);
+            StoryCable cVaultS = MakeCable(env.transform, "Cable_B1_South", b1, new[] { new Vector2(8.2f, -9.25f), new Vector2(8.2f, -15.6f) }, cableSprite);
             cVaultS.onlyWhenExit = 1;
             MakeCable(env.transform, "Cable_W1_W2", w1, new[] { new Vector2(16.8f, -9.25f), new Vector2(20.5f, -9.25f) }, cableSprite);
-            MakeCable(env.transform, "Cable_W3_W4", w3, new[] { new Vector2(8.2f, -16.2f), new Vector2(11.4f, -16.2f) }, cableSprite);
+            MakeCable(env.transform, "Cable_W3_W4", w3, new[] { new Vector2(8.2f, -15.6f), new Vector2(11.4f, -15.6f) }, cableSprite);
 
             // B2's two conduits through the east corridor to the Clockwork / Relay doors
             StoryCable cClock = MakeCable(env.transform, "Cable_B2_Clockwork", b2, new[] { new Vector2(3.3f, 5f), new Vector2(10.4f, 5f), new Vector2(10.4f, 4.45f), new Vector2(10.75f, 4.45f) }, cableSprite);
@@ -1498,13 +1537,13 @@ namespace LaserTrace.EditorTools
             MakeCable(env.transform, "Cable_T1_T2", t1, new[] { new Vector2(-13f, -8.5f), new Vector2(-16f, -8.5f) }, cableSprite);
             MakeCable(env.transform, "Cable_T2_T3", t2, new[] { new Vector2(-16f, -8.5f), new Vector2(-19f, -8.5f) }, cableSprite);
             MakeCable(env.transform, "Cable_T3_DoorA", t3, new[] { new Vector2(-19f, -8.5f), new Vector2(-19f, -6f), new Vector2(-21.25f, -6f) }, cableSprite);
-            MakeCable(env.transform, "Cable_DoorA_T4", t3, new[] { new Vector2(-21.25f, -6f), new Vector2(-28f, -6f), new Vector2(-28f, -8.5f) }, cableSprite);
-            MakeCable(env.transform, "Cable_T4_T5", t4, new[] { new Vector2(-28f, -8.5f), new Vector2(-31f, -8.5f) }, cableSprite);
-            MakeCable(env.transform, "Cable_T5_T6", t5, new[] { new Vector2(-31f, -8.5f), new Vector2(-34f, -8.5f) }, cableSprite);
-            MakeCable(env.transform, "Cable_T6_DoorB", t6, new[] { new Vector2(-34f, -8.5f), new Vector2(-34f, -6f), new Vector2(-36.25f, -6f) }, cableSprite);
-            MakeCable(env.transform, "Cable_DoorB_T7", t6, new[] { new Vector2(-36.25f, -6f), new Vector2(-43f, -6f), new Vector2(-43f, -8.5f) }, cableSprite);
-            MakeCable(env.transform, "Cable_T7_T8", t7, new[] { new Vector2(-43f, -8.5f), new Vector2(-46f, -8.5f) }, cableSprite);
-            MakeCable(env.transform, "Cable_T8_T9", t8, new[] { new Vector2(-46f, -8.5f), new Vector2(-49f, -8.5f) }, cableSprite);
+            MakeCable(env.transform, "Cable_DoorA_T4", t3, new[] { new Vector2(-21.25f, -6f), new Vector2(-26f, -6f), new Vector2(-26f, -8.5f) }, cableSprite);
+            MakeCable(env.transform, "Cable_T4_T5", t4, new[] { new Vector2(-26f, -8.5f), new Vector2(-29f, -8.5f) }, cableSprite);
+            MakeCable(env.transform, "Cable_T5_T6", t5, new[] { new Vector2(-29f, -8.5f), new Vector2(-32f, -8.5f) }, cableSprite);
+            MakeCable(env.transform, "Cable_T6_DoorB", t6, new[] { new Vector2(-32f, -8.5f), new Vector2(-32f, -6f), new Vector2(-34.25f, -6f) }, cableSprite);
+            MakeCable(env.transform, "Cable_DoorB_T7", t6, new[] { new Vector2(-34.25f, -6f), new Vector2(-39f, -6f), new Vector2(-39f, -8.5f) }, cableSprite);
+            MakeCable(env.transform, "Cable_T7_T8", t7, new[] { new Vector2(-39f, -8.5f), new Vector2(-42f, -8.5f) }, cableSprite);
+            MakeCable(env.transform, "Cable_T8_T9", t8, new[] { new Vector2(-42f, -8.5f), new Vector2(-45f, -8.5f) }, cableSprite);
 
             // Annex wing south of the Entrance (Sleepers, One-Way Glass, Echoes, Cog and Wedge, Mirror Garden): gated on the first Mirror set
             BuildAnnexWing(env.transform, puzzleAssets, m2, setM1, floorSprite, wallSpriteN, wallSpriteS, wallSpriteW, wallSpriteE, doorSprite, kioskSprite, cableSprite, white);

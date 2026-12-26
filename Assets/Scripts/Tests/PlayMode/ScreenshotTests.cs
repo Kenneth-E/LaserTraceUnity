@@ -176,7 +176,7 @@ namespace LaserTrace.Tests.PlayMode
             yield return Shot("31_gate_open");
 
             // New areas: Tutorial Annex, Prism Tower, Vault II
-            foreach (var spot in new[] { new KeyValuePair<string, Vector2>("15_gallery_sleepers", new Vector2(-3f, -19f)), new KeyValuePair<string, Vector2>("16_gallery_echo", new Vector2(-37f, -19f)), new KeyValuePair<string, Vector2>("17_gallery_garden", new Vector2(-71f, -19f)), new KeyValuePair<string, Vector2>("12_annex_a", new Vector2(-16f, -7f)), new KeyValuePair<string, Vector2>("13_tower", new Vector2(0f, 22f)), new KeyValuePair<string, Vector2>("14_vault_north", new Vector2(18f, -9.25f)) })
+            foreach (var spot in new[] { new KeyValuePair<string, Vector2>("15_gallery_sleepers", new Vector2(0f, -24f)), new KeyValuePair<string, Vector2>("16_gallery_echo", new Vector2(17f, -24f)), new KeyValuePair<string, Vector2>("17_gallery_garden", new Vector2(-34f, -24f)), new KeyValuePair<string, Vector2>("12_annex_a", new Vector2(-16f, -7f)), new KeyValuePair<string, Vector2>("13_tower", new Vector2(0f, 22f)), new KeyValuePair<string, Vector2>("14_vault_north", new Vector2(18f, -9.25f)) })
             {
                 world.Player.Teleport(spot.Value);
                 Find<CameraFollow>("Main Camera").SnapToTarget();
