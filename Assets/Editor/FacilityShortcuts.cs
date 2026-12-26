@@ -26,15 +26,15 @@ namespace LaserTrace.EditorTools
             // Mirror Hall: the far chamber <-> the hub's south-west corner
             new Pair { Name = "Mirror", Far = new Vector2(-38f, 2.2f), FarExit = new Vector2(0f, 1.4f),
                        Near = new Vector2(-3.2f, 4.0f), NearExit = new Vector2(0f, 1.4f), Shards = new[] { "S04", "S05", "S06" } },
-            // Gallery: the last chamber <-> the Entrance
-            new Pair { Name = "Gallery", Far = new Vector2(-74.5f, -16.9f), FarExit = new Vector2(0f, -1.4f),
+            // Gallery: the outer-west Mirror Garden chamber <-> the Entrance
+            new Pair { Name = "Gallery", Far = new Vector2(-37.5f, -21.8f), FarExit = new Vector2(0f, -1.4f),
                        Near = new Vector2(-3.2f, -3.0f), NearExit = new Vector2(0f, -1.4f), Shards = new[] { "S14" } },
             // Tutorial Annex: the last chamber <-> the Entrance
-            new Pair { Name = "Annex", Far = new Vector2(-42.3f, -5.0f), FarExit = new Vector2(0f, -1.4f),
+            new Pair { Name = "Annex", Far = new Vector2(-38.5f, -5.0f), FarExit = new Vector2(0f, -1.4f),
                        Near = new Vector2(3.2f, -3.0f), NearExit = new Vector2(0f, -1.4f), Shards = new[] { "S03" } },
-            // Sinking Star Bridge: East Singularity Sanctum <-> South 3-Way Confluence
-            new Pair { Name = "Star", Far = new Vector2(49.5f, 13.0f), FarExit = new Vector2(-1.5f, 0f),
-                       Near = new Vector2(-34.5f, -42.0f), NearExit = new Vector2(1.5f, 0f), Shards = new[] { "S15", "S19" } }
+            // Sinking Star North-South Axis Bridge: North Apex (Singularity Sanctum) <-> South Apex (3-Way Confluence)
+            new Pair { Name = "Star", Far = new Vector2(0f, 41.8f), FarExit = new Vector2(0f, -1.5f),
+                       Near = new Vector2(-6.2f, -50.8f), NearExit = new Vector2(1.5f, 0f), Shards = new[] { "S15", "S19" } }
         };
 
         public static void Add(Transform parent)
