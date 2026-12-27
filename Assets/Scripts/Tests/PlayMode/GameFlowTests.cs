@@ -123,6 +123,9 @@ namespace LaserTrace.Tests.PlayMode
         public IEnumerator Menu_CampaignOpensLevelSelect_WithOnlyTheFirstSetUnlocked()
         {
             yield return LoadScene(SceneNames.Menu);
+            Press("ArchiveButton");
+            yield return null;
+            Assert.IsTrue(Find("ArchivePanel").activeSelf);
             Press("CampaignButton");
             yield return null;
 
@@ -139,6 +142,9 @@ namespace LaserTrace.Tests.PlayMode
 
             Press("BackButton");
             yield return null;
+            Assert.IsTrue(Find("ArchivePanel").activeSelf);
+            Press("ArchiveBackButton");
+            yield return null;
             Assert.IsTrue(Find("MainPanel").activeSelf);
         }
 
@@ -146,6 +152,8 @@ namespace LaserTrace.Tests.PlayMode
         public IEnumerator Menu_UnlockAllOpensEveryLevel()
         {
             yield return LoadScene(SceneNames.Menu);
+            Press("ArchiveButton");
+            yield return null;
             Press("UnlockAllButton");
             Press("CampaignButton");
             yield return null;
@@ -429,6 +437,8 @@ namespace LaserTrace.Tests.PlayMode
         public IEnumerator Route_FromTheMenu_SolvedInPar_IsThreeStars_AndUnlocksTheNext()
         {
             yield return LoadScene(SceneNames.Menu);
+            Press("ArchiveButton");
+            yield return null;
             Press("RouteButton");
             yield return null;
             Assert.IsTrue(Find("LevelSelectPanel").activeSelf);
@@ -601,7 +611,8 @@ namespace LaserTrace.Tests.PlayMode
         public IEnumerator Menu_ExploreFacilityButton_LoadsFacility()
         {
             yield return LoadScene(SceneNames.Menu);
-            Press("StoryButton");
+            Assert.IsFalse(Find("ContinueButton").GetComponent<Button>().interactable);
+            Press("NewGameButton");
             yield return WaitUntil(() => SceneManager.GetActiveScene().name == SceneNames.Facility, "facility scene to load");
             Assert.AreEqual(SceneNames.Facility, SceneManager.GetActiveScene().name);
         }

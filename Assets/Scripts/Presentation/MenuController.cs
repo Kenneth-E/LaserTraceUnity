@@ -6,25 +6,40 @@ using UnityEngine.UI;
 
 namespace LaserTrace.Presentation
 {
-    /// <summary>Main menu and level select (two panels in one scene). Level select serves the campaign, Route it and Deduce it.</summary>
+    /// <summary>
+    /// Facility-focused main menu:
+    ///  - Home screen (<see cref="mainPanel"/>): Continue, New Game, Archive, Quit (no subtitle slogan).
+    ///  - Archive screen (<see cref="archivePanel"/>): Campaign, Route It, Challenge, Deduce It, Unlock All, Back.
+    ///  - Level select (<see cref="levelSelectPanel"/>): serves Campaign, Route It, and Deduce It, returning to Archive on Back.
+    /// </summary>
     public sealed class MenuController : MonoBehaviour
     {
-        [Header("Main panel")]
+        [Header("Home panel (Facility focus)")]
         [SerializeField] private GameObject mainPanel;
+        [SerializeField] private Button continueButton;
+        [SerializeField] private Text continueButtonLabel;
+        [SerializeField] private Button newGameButton;
+        [SerializeField] private Text newGameButtonLabel;
+        [SerializeField] private Button archiveButton;
+        [Tooltip("Legacy alias for New Game if running against an un-rebuilt Menu scene.")]
         [SerializeField] private Button storyButton;
         [SerializeField] private Text storyButtonLabel;
+        [SerializeField] private Button quitButton;
+        [Tooltip("Opens Panel Studio, the level editor (only visible inside the Unity Editor).")]
+        [SerializeField] private Button levelEditorButton;
+        [SerializeField] private Button soundButton;
+        [SerializeField] private Text soundLabel;
+
+        [Header("Archive panel (non-Facility modes)")]
+        [SerializeField] private GameObject archivePanel;
         [SerializeField] private Button campaignButton;
         [SerializeField] private Button routeButton;
         [SerializeField] private Button hiddenButton;
         [SerializeField] private Button challengeButton;
-        [SerializeField] private Button quitButton;
-        [Tooltip("Opens Panel Studio, the level editor. It is an editor window, so the button only appears when playing inside the Unity Editor.")]
-        [SerializeField] private Button levelEditorButton;
         [SerializeField] private Button unlockAllButton;
         [SerializeField] private Text unlockAllLabel;
-        [SerializeField] private Button soundButton;
-        [SerializeField] private Text soundLabel;
         [SerializeField] private Text challengeBestText;
+        [SerializeField] private Button archiveBackButton;
 
         [Header("Level select panel")]
         [SerializeField] private GameObject levelSelectPanel;
@@ -47,14 +62,19 @@ namespace LaserTrace.Presentation
             Hidden
         }
 
-        /// <summary>Which game mode level select is currently showing.</summary>
         private SelectKind _kind;
 
         private void Start()
         {
             if (!GameContext.RequireInitialized()) return;
 
-            UiFactory.SetOnClick(storyButton, StartStory);
+            EnsureUpgradedMenuLayout();
+
+            UiFactory.SetOnClick(continueButton, ContinueStory);
+            UiFactory.SetOnClick(newGameButton, StartNewStoryGame);
+            UiFactory.SetOnClick(archiveButton, ShowArchive);
+            UiFactory.SetOnClick(archiveBackButton, ShowMain);
+
             UiFactory.SetOnClick(campaignButton, () => ShowLevelSelect(SelectKind.Campaign, FirstOpenCampaignSet()));
             UiFactory.SetOnClick(routeButton, () => ShowLevelSelect(SelectKind.Route, FirstOpenRouteSet()));
             UiFactory.SetOnClick(hiddenButton, () => ShowLevelSelect(SelectKind.Hidden, FirstOpenHiddenSet()));
@@ -67,13 +87,13 @@ namespace LaserTrace.Presentation
             RefreshSoundLabel();
             UiFactory.SetOnClick(previousSetButton, () => ShowLevelSelect(_kind, _currentSet - 1));
             UiFactory.SetOnClick(nextSetButton, () => ShowLevelSelect(_kind, _currentSet + 1));
-            UiFactory.SetOnClick(backButton, ShowMain);
+            UiFactory.SetOnClick(backButton, ShowArchive);
 
             if (routeButton != null && GameContext.Catalog.RouteLevelCount == 0) routeButton.gameObject.SetActive(false);
             if (hiddenButton != null && GameContext.Catalog.HiddenLevelCount == 0) hiddenButton.gameObject.SetActive(false);
 
 #if UNITY_WEBGL
-            quitButton.gameObject.SetActive(false);
+            if (quitButton != null) quitButton.gameObject.SetActive(false);
 #endif
 
             if (GameContext.OpenLevelSelect)
@@ -92,6 +112,79 @@ namespace LaserTrace.Presentation
             }
         }
 
+        /// <summary>
+        /// Dynamically upgrades legacy pre-rebuild Menu scenes at runtime if <see cref="archivePanel"/> has not been baked yet,
+        /// so the simplified Home + Archive layout works immediately even before running Build MVP Scenes.
+        /// </summary>
+        private void EnsureUpgradedMenuLayout()
+        {
+            if (mainPanel != null)
+            {
+                Transform subtitle = mainPanel.transform.Find("Subtitle");
+                if (subtitle != null) subtitle.gameObject.SetActive(false);
+            }
+
+            if (archivePanel != null && continueButton != null && newGameButton != null && archiveButton != null) return;
+            if (mainPanel == null) return;
+
+            Font f = font != null ? font : UiFactory.FallbackFont();
+            var center = new Vector2(0.5f, 0.5f);
+            Transform canvasRoot = mainPanel.transform.parent;
+
+            // Create ArchivePanel and move arcade mode controls onto it.
+            RectTransform archRt = UiFactory.Stretch(UiFactory.Create("ArchivePanel", canvasRoot));
+            archivePanel = archRt.gameObject;
+            Text archTitle = UiFactory.Label(archRt, "Title", "ARCHIVE", 110, Theme.Yellow, f, center, new Vector2(0f, 340f), new Vector2(1400f, 150f));
+            UiFactory.AddGlow(archTitle, new Color(1f, 0.5f, 0.1f, 0.7f));
+
+            MoveToArchive(campaignButton, archRt, new Vector2(-185f, 95f), new Vector2(340f, 92f));
+            MoveToArchive(routeButton, archRt, new Vector2(185f, 95f), new Vector2(340f, 92f));
+            MoveToArchive(challengeButton, archRt, new Vector2(-185f, -20f), new Vector2(340f, 92f));
+            MoveToArchive(hiddenButton, archRt, new Vector2(185f, -20f), new Vector2(340f, 92f));
+            if (challengeBestText != null)
+            {
+                challengeBestText.transform.SetParent(archRt, false);
+                ((RectTransform)challengeBestText.transform).anchoredPosition = new Vector2(0f, -125f);
+            }
+            if (unlockAllButton != null)
+            {
+                unlockAllButton.transform.SetParent(archRt, false);
+                var urt = (RectTransform)unlockAllButton.transform;
+                urt.anchorMin = urt.anchorMax = urt.pivot = center;
+                urt.anchoredPosition = new Vector2(0f, -205f);
+                urt.sizeDelta = new Vector2(540f, 68f);
+            }
+            Text backLbl;
+            archiveBackButton = UiFactory.MakeButton(archRt, "ArchiveBackButton", "BACK", f, 44, Theme.ButtonRed, center, new Vector2(0f, -330f), new Vector2(420f, 92f), out backLbl);
+
+            // Repurpose / create Continue, New Game, Archive, and reposition Quit on MainPanel.
+            RectTransform mainRt = (RectTransform)mainPanel.transform;
+            if (storyButton != null) storyButton.gameObject.SetActive(false);
+
+            continueButton = UiFactory.MakeButton(mainRt, "ContinueButton", "CONTINUE", f, 46, Theme.ButtonGreen, center, new Vector2(0f, 85f), new Vector2(560f, 94f), out continueButtonLabel);
+            newGameButton = UiFactory.MakeButton(mainRt, "NewGameButton", "NEW GAME", f, 46, Theme.ButtonBlue, center, new Vector2(0f, -25f), new Vector2(560f, 94f), out newGameButtonLabel);
+            Text archBtnLbl;
+            archiveButton = UiFactory.MakeButton(mainRt, "ArchiveButton", "ARCHIVE", f, 40, new Color(0.32f, 0.24f, 0.58f, 1f), center, new Vector2(0f, -135f), new Vector2(560f, 86f), out archBtnLbl);
+
+            if (quitButton != null)
+            {
+                var qrt = (RectTransform)quitButton.transform;
+                qrt.anchoredPosition = new Vector2(0f, -240f);
+                qrt.sizeDelta = new Vector2(560f, 78f);
+            }
+            archivePanel.SetActive(false);
+        }
+
+        private static void MoveToArchive(Button btn, RectTransform archiveRoot, Vector2 pos, Vector2 size)
+        {
+            if (btn == null) return;
+            btn.transform.SetParent(archiveRoot, false);
+            var rt = (RectTransform)btn.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+        }
+
         private void OnDestroy()
         {
             SoundPlayer.Changed -= RefreshSoundLabel;
@@ -106,52 +199,84 @@ namespace LaserTrace.Presentation
         {
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
             if (keyboard == null) return;
-            if (keyboard.escapeKey.wasPressedThisFrame && levelSelectPanel.activeSelf) ShowMain();
+            if (keyboard.escapeKey.wasPressedThisFrame)
+            {
+                if (levelSelectPanel != null && levelSelectPanel.activeSelf) ShowArchive();
+                else if (archivePanel != null && archivePanel.activeSelf) ShowMain();
+            }
             if (keyboard.mKey.wasPressedThisFrame) SoundPlayer.Toggle();
         }
 
-        // ------------------------------------------------------------------ main
+        // ------------------------------------------------------------------ main & archive
 
         private void ShowMain()
         {
-            mainPanel.SetActive(true);
-            levelSelectPanel.SetActive(false);
+            if (mainPanel != null) mainPanel.SetActive(true);
+            if (archivePanel != null) archivePanel.SetActive(false);
+            if (levelSelectPanel != null) levelSelectPanel.SetActive(false);
             RefreshMain();
+        }
+
+        private void ShowArchive()
+        {
+            if (mainPanel != null) mainPanel.SetActive(false);
+            if (archivePanel != null) archivePanel.SetActive(true);
+            if (levelSelectPanel != null) levelSelectPanel.SetActive(false);
+            RefreshArchive();
         }
 
         private void RefreshMain()
         {
-            ProgressData data = GameContext.Progress.Data;
-            if (storyButtonLabel != null)
-                storyButtonLabel.text = GameContext.Progress.HasStory ? "CONTINUE FACILITY" : "EXPLORE FACILITY";
-            challengeBestText.text = data.ChallengeHighScore > 0
-                ? "CHALLENGE BEST: " + data.ChallengeHighScore + (data.ChallengeBestStreak > 0 ? "   BEST STREAK: " + data.ChallengeBestStreak : "")
-                : "";
-            unlockAllLabel.text = "UNLOCK ALL LEVELS: " + (GameContext.Progress.UnlockAllLevels ? "ON" : "OFF");
+            bool hasStory = GameContext.Progress.HasStory;
+            if (continueButton != null)
+            {
+                continueButton.interactable = hasStory;
+                if (continueButton.targetGraphic != null)
+                    continueButton.targetGraphic.color = hasStory ? Theme.ButtonGreen : Theme.ButtonGrey;
+            }
+            if (continueButtonLabel != null)
+                continueButtonLabel.color = hasStory ? Color.white : Theme.Grey;
+            if (newGameButton != null && newGameButton.targetGraphic != null)
+                newGameButton.targetGraphic.color = hasStory ? Theme.ButtonBlue : Theme.ButtonGreen;
         }
 
-        private void StartStory()
+        private void RefreshArchive()
         {
-            if (!GameContext.Progress.HasStory) GameContext.Progress.StartNewStory();
+            ProgressData data = GameContext.Progress.Data;
+            if (challengeBestText != null)
+            {
+                challengeBestText.text = data.ChallengeHighScore > 0
+                    ? "CHALLENGE BEST: " + data.ChallengeHighScore + (data.ChallengeBestStreak > 0 ? "   BEST STREAK: " + data.ChallengeBestStreak : "")
+                    : "";
+            }
+            if (unlockAllLabel != null)
+                unlockAllLabel.text = "UNLOCK ALL LEVELS: " + (GameContext.Progress.UnlockAllLevels ? "ON" : "OFF");
+        }
+
+        private static void ContinueStory()
+        {
+            if (!GameContext.Progress.HasStory) return;
+            SceneManager.LoadScene(SceneNames.Facility);
+        }
+
+        private static void StartNewStoryGame()
+        {
+            GameContext.Progress.StartNewStory();
             SceneManager.LoadScene(SceneNames.Facility);
         }
 
         private void ToggleUnlockAll()
         {
             GameContext.Progress.UnlockAllLevels = !GameContext.Progress.UnlockAllLevels;
-            RefreshMain();
+            RefreshArchive();
         }
 
-        private void StartChallenge()
+        private static void StartChallenge()
         {
             GameContext.StartChallenge();
             SceneManager.LoadScene(SceneNames.Game);
         }
 
-        /// <summary>
-        /// The level editor (Panel Studio) is a Unity Editor window, so the shortcut only exists while playing in the editor;
-        /// in a built game the button is hidden.
-        /// </summary>
         private void ConfigureLevelEditorButton()
         {
             if (levelEditorButton == null) return;
@@ -173,7 +298,6 @@ namespace LaserTrace.Presentation
 
         // ------------------------------------------------------------------ level select
 
-        /// <summary>The set containing the first level the player has not finished (so the menu opens where they are up to).</summary>
         private static int FirstOpenCampaignSet()
         {
             GameProgress progress = GameContext.Progress;
@@ -182,7 +306,6 @@ namespace LaserTrace.Presentation
             return 0;
         }
 
-        /// <summary>The set containing the furthest unlocked route level.</summary>
         private static int FirstOpenRouteSet()
         {
             GameProgress progress = GameContext.Progress;
@@ -192,7 +315,6 @@ namespace LaserTrace.Presentation
             return (furthest - 1) / progress.Rules.LevelsPerSet;
         }
 
-        /// <summary>The set containing the furthest unlocked deduce-it level.</summary>
         private static int FirstOpenHiddenSet()
         {
             GameProgress progress = GameContext.Progress;
@@ -209,7 +331,8 @@ namespace LaserTrace.Presentation
             int setCount = kind == SelectKind.Route ? progress.RouteSetCount : kind == SelectKind.Hidden ? progress.HiddenSetCount : progress.SetCount;
             _currentSet = Mathf.Clamp(set, 0, Mathf.Max(0, setCount - 1));
 
-            mainPanel.SetActive(false);
+            if (mainPanel != null) mainPanel.SetActive(false);
+            if (archivePanel != null) archivePanel.SetActive(false);
             levelSelectPanel.SetActive(true);
 
             if (levelSelectTitle != null)

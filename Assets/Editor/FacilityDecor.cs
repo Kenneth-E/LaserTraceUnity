@@ -7,9 +7,8 @@ namespace LaserTrace.EditorTools
 {
     /// <summary>
     /// Visual polish for the overworld facility, applied by the scene builder after the environment exists.
-    /// Everything here is deterministic (fixed seeds), collider free and respects the sorting contract
-    /// (floor 1, cables 2, walls 3, kiosks 4-6, doors 7, player 10): decor sits at order 1 with a small camera-ward z offset.
-    /// Sprites come from Tools/GenEnvDecor.ps1.
+    /// Everything here is deterministic (fixed seeds), collider-free and respects the sorting contract
+    /// (floor 1, cables 2, walls 3, corner caps 4, kiosks 5-8, laser gates & emitter posts 7-9, player 12).
     /// </summary>
     internal static class FacilityDecor
     {
@@ -63,18 +62,17 @@ namespace LaserTrace.EditorTools
 
         private static void AddWallShadows(Transform root, List<Rect2> walls, Sprite shade)
         {
-            const float depth = 0.75f;
+            const float depth = 0.65f;
             const float spriteW = 0.64f, spriteH = 0.08f;
             foreach (Rect2 w in walls)
             {
-                // The sprite name tells us which side the floor is on. The gradient's dark edge is its left edge.
                 float angle; Vector2 pos; float length;
                 switch (w.sprite)
                 {
-                    case "Env_Wall":   angle = -90f; pos = new Vector2(w.cx, w.cy - w.h * 0.5f - depth * 0.5f); length = w.w; break; // north wall, floor south
-                    case "Env_Wall_S": angle = 90f;  pos = new Vector2(w.cx, w.cy + w.h * 0.5f + depth * 0.5f); length = w.w; break; // south wall, floor north
-                    case "Env_Wall_W": angle = 0f;   pos = new Vector2(w.cx + w.w * 0.5f + depth * 0.5f, w.cy); length = w.h; break; // west wall, floor east
-                    case "Env_Wall_E": angle = 180f; pos = new Vector2(w.cx - w.w * 0.5f - depth * 0.5f, w.cy); length = w.h; break; // east wall, floor west
+                    case "Env_Wall":   angle = -90f; pos = new Vector2(w.cx, w.cy - w.h * 0.5f - depth * 0.5f); length = Mathf.Max(0.2f, w.w - 0.2f); break;
+                    case "Env_Wall_S": angle = 90f;  pos = new Vector2(w.cx, w.cy + w.h * 0.5f + depth * 0.5f); length = Mathf.Max(0.2f, w.w - 0.2f); break;
+                    case "Env_Wall_W": angle = 0f;   pos = new Vector2(w.cx + w.w * 0.5f + depth * 0.5f, w.cy); length = Mathf.Max(0.2f, w.h - 0.2f); break;
+                    case "Env_Wall_E": angle = 180f; pos = new Vector2(w.cx - w.w * 0.5f - depth * 0.5f, w.cy); length = Mathf.Max(0.2f, w.h - 0.2f); break;
                     default: continue;
                 }
                 var go = new GameObject("WallShade");
@@ -88,39 +86,40 @@ namespace LaserTrace.EditorTools
             }
         }
 
-        // ------------------------------------------------------------ posts where wall ends meet
+        // ------------------------------------------------------------ posts where perpendicular walls meet (sortingOrder 4 covers all seams)
 
         private static void AddCornerCaps(Transform root, List<Rect2> walls, Sprite cap)
         {
-            const float eps = 0.06f;
+            const float eps = 0.14f;
             var seen = new HashSet<long>();
+            float capUnit = cap != null ? Mathf.Max(0.01f, cap.bounds.size.x) : 0.32f;
+
             foreach (Rect2 h in walls)
             {
                 if (!h.Horizontal) continue;
+                float hMin = h.cx - h.w * 0.5f, hMax = h.cx + h.w * 0.5f;
+                float hyMin = h.cy - h.h * 0.5f, hyMax = h.cy + h.h * 0.5f;
+
                 foreach (Rect2 v in walls)
                 {
                     if (v.Horizontal) continue;
                     float vMin = v.cy - v.h * 0.5f, vMax = v.cy + v.h * 0.5f;
-                    float hMin = h.cx - h.w * 0.5f, hMax = h.cx + h.w * 0.5f;
-                    float hyMin = h.cy - h.h * 0.5f, hyMax = h.cy + h.h * 0.5f;
                     float vxMin = v.cx - v.w * 0.5f, vxMax = v.cx + v.w * 0.5f;
-                    // The vertical wall must END inside the horizontal wall's band, and the horizontal one must END inside the vertical wall's band.
-                    bool vEnds = (vMin >= hyMin - eps && vMin <= hyMax + eps) || (vMax >= hyMin - eps && vMax <= hyMax + eps);
-                    bool hEnds = (hMin >= vxMin - eps && hMin <= vxMax + eps) || (hMax >= vxMin - eps && hMax <= vxMax + eps);
-                    if (!vEnds || !hEnds) continue;
-                    // Must actually touch
+
+                    // Place a corner post at every perpendicular wall intersection / abutting joint so side-wall stripes never bleed into corners.
                     if (vMax < hyMin - eps || vMin > hyMax + eps || hMax < vxMin - eps || hMin > vxMax + eps) continue;
 
-                    long key = ((long)Mathf.RoundToInt(v.cx * 20f) << 32) ^ (uint)Mathf.RoundToInt(h.cy * 20f);
+                    long key = ((long)Mathf.RoundToInt(v.cx * 10f) << 32) ^ (uint)Mathf.RoundToInt(h.cy * 10f);
                     if (!seen.Add(key)) continue;
 
+                    float postW = Mathf.Max(0.82f, Mathf.Max(v.w, h.h) + 0.02f);
                     var go = new GameObject("WallCap");
                     go.transform.SetParent(root, false);
                     go.transform.position = new Vector3(v.cx, h.cy, -0.02f);
-                    go.transform.localScale = new Vector3(Mathf.Max(v.w, 0.4f) / 0.32f, Mathf.Max(h.h, 0.4f) / 0.32f, 1f);
+                    go.transform.localScale = new Vector3(postW / capUnit, postW / capUnit, 1f);
                     var sr = go.AddComponent<SpriteRenderer>();
                     sr.sprite = cap;
-                    sr.sortingOrder = 3;
+                    sr.sortingOrder = 4; // Strictly above wall order (3) so corners always show the steel corner cap, never side-wall stripes.
                 }
             }
         }
@@ -159,7 +158,7 @@ namespace LaserTrace.EditorTools
             }
         }
 
-        // ------------------------------------------------------------ blueprint grid behind everything, per-wing floor patterns, door frames
+        // ------------------------------------------------------------ integer-snapped blueprint grid, per-wing floor patterns, laser gate emitters
 
         private static SpriteRenderer MakeTiled(Transform parent, string name, Sprite s, Vector2 pos, Vector2 size, float z, int order)
         {
@@ -184,8 +183,10 @@ namespace LaserTrace.EditorTools
                 Vector2 p = f.transform.position, h = f.size * 0.5f;
                 min = Vector2.Min(min, p - h); max = Vector2.Max(max, p + h);
             }
-            min -= new Vector2(30f, 30f); max += new Vector2(30f, 30f);
-            // Snap the size to whole tiles (2.56 units) so the grid stays crisp
+            min -= new Vector2(32f, 32f); max += new Vector2(32f, 32f);
+            // Snap min and max to exact multiples of 4.0 units (256px / 64 PPU = 4.0u, 1.0u sub-grid) so every blueprint line aligns with integer rooms.
+            min = new Vector2(Mathf.Floor(min.x / 4f) * 4f, Mathf.Floor(min.y / 4f) * 4f);
+            max = new Vector2(Mathf.Ceil(max.x / 4f) * 4f, Mathf.Ceil(max.y / 4f) * 4f);
             MakeTiled(root, "VoidGrid", Load("Env_VoidGrid"), (min + max) * 0.5f, max - min, 0.5f, -10);
         }
 
@@ -214,6 +215,7 @@ namespace LaserTrace.EditorTools
         private static void AddDoorFrames(Transform root, Transform env)
         {
             Sprite post = Load("Decor_DoorPost"), lamp = Load("Decor_DoorLamp");
+            float postUnit = post != null ? Mathf.Max(0.01f, post.bounds.size.x) : 0.32f;
             var holder = new GameObject("DoorFrames").transform;
             holder.SetParent(root, false);
             foreach (Transform t in env)
@@ -222,9 +224,9 @@ namespace LaserTrace.EditorTools
                 Transform slab = t.Find("Slab");
                 var slabSr = slab != null ? slab.GetComponent<SpriteRenderer>() : null;
                 if (slabSr == null) continue;
-                Vector2 size = slabSr.size;
+                Vector2 size = slabSr.drawMode == SpriteDrawMode.Tiled ? slabSr.size : (Vector2)slabSr.bounds.size;
                 bool horizontal = size.x >= size.y;
-                float half = (horizontal ? size.x : size.y) * 0.5f + 0.12f;
+                float half = (horizontal ? size.x : size.y) * 0.5f + 0.08f;
                 for (int side = -1; side <= 1; side += 2)
                 {
                     Vector3 p = slab.position + (horizontal ? new Vector3(side * half, 0f, 0f) : new Vector3(0f, side * half, 0f));
@@ -232,26 +234,25 @@ namespace LaserTrace.EditorTools
                     var go = new GameObject("DoorPost");
                     go.transform.SetParent(holder, false);
                     go.transform.position = p;
-                    go.transform.localScale = horizontal ? new Vector3(0.34f / 0.32f, 1.0f / 0.32f, 1f) : new Vector3(1.0f / 0.32f, 0.34f / 0.32f, 1f);
+                    go.transform.localScale = horizontal ? new Vector3(0.36f / postUnit, 0.82f / postUnit, 1f) : new Vector3(0.82f / postUnit, 0.36f / postUnit, 1f);
                     var sr = go.AddComponent<SpriteRenderer>();
                     sr.sprite = post;
-                    sr.sortingOrder = 8;
+                    sr.sortingOrder = 10;
 
                     var lg = new GameObject("DoorLamp");
                     lg.transform.SetParent(holder, false);
                     lg.transform.position = new Vector3(p.x, p.y, -0.03f);
-                    lg.transform.localScale = new Vector3(3.2f, 3.2f, 1f);
+                    lg.transform.localScale = new Vector3(2.8f, 2.8f, 1f);
                     var lsr = lg.AddComponent<SpriteRenderer>();
                     lsr.sprite = lamp;
-                    lsr.sortingOrder = 8;
-                    lsr.color = new Color(1f, 1f, 1f, 0.9f);
+                    lsr.sortingOrder = 11;
+                    lsr.color = new Color(1f, 0.45f, 0.45f, 0.92f);
                 }
             }
         }
 
         // ------------------------------------------------------------ props: crates, plants, puddles, debris, broken drones
 
-        // 0-3 corners, 4-7 mid-edges (south, north, west, east)
         private static Vector2 Candidate(Vector2 c, float hx, float hy, int i)
         {
             float sx = (i == 0 || i == 3) ? -1f : 1f;
@@ -274,7 +275,6 @@ namespace LaserTrace.EditorTools
             Sprite crateA = Load("Decor_CrateA"), crateB = Load("Decor_CrateB"), plant = Load("Decor_Plant");
             Sprite puddle = Load("Decor_Puddle"), debris = Load("Decor_Debris"), drone = Load("Decor_BrokenDrone");
 
-            // Things props must keep clear of: cables, doors and kiosks (by renderer bounds)
             var avoid = new List<Bounds>();
             foreach (Transform t in env)
             {
@@ -289,13 +289,12 @@ namespace LaserTrace.EditorTools
 
             foreach (SpriteRenderer f in floors)
             {
-                if (f.size.x < 8f || f.size.y < 8f) continue; // rooms only
+                if (f.size.x < 8f || f.size.y < 8f) continue;
                 bool overgrown = f.name.Contains("Annex") || f.name.Contains("Tower") || f.name.Contains("Gallery");
                 var rng = new System.Random(StableHash(f.name) ^ 0x5bd1);
                 Vector2 c = f.transform.position;
                 float hx = f.size.x * 0.5f - 0.85f, hy = f.size.y * 0.5f - 0.85f;
 
-                // Larger set-pieces first (1, or 2 in big rooms), against a wall away from cables/doors/kiosks
                 int wanted = f.size.x * f.size.y >= 110f ? 2 : 1;
                 int placed = 0;
                 int start = rng.Next(8);
@@ -307,7 +306,6 @@ namespace LaserTrace.EditorTools
                     var box = new Bounds(new Vector3(pos.x, pos.y, 0f), new Vector3(2.0f, 2.0f, 10f));
                     if (Blocked(box, pos, avoid, panels, 3.4f)) continue;
                     Sprite sp = setPieces[rng.Next(setPieces.Length)];
-                    // back of the sprite faces the nearest wall
                     float rot = i < 4 ? (pos.y < c.y ? 180f : 0f) : i == 4 ? 180f : i == 5 ? 0f : i == 6 ? 90f : -90f;
                     var go = new GameObject("Set_" + sp.name);
                     go.transform.SetParent(props, false);
@@ -346,7 +344,6 @@ namespace LaserTrace.EditorTools
                         else { s = plant; scale = 1.2f; rot = rng.Next(360); order = 2; z = -0.012f; }
                     }
 
-                    // keep clear of cables, doors and kiosks
                     var box = new Bounds(new Vector3(pos.x, pos.y, 0f), new Vector3(1.3f, 1.3f, 10f));
                     if (Blocked(box, pos, avoid, panels, 2.6f)) continue;
 
@@ -389,17 +386,30 @@ namespace LaserTrace.EditorTools
         private static Sprite Load(string name)
         {
             string path = SpritesFolder + "/" + name + ".png";
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            bool wantGridPpu = name.StartsWith("Env_FloorPat") || name.StartsWith("Env_VoidGrid");
+            if (importer != null && wantGridPpu && Mathf.Abs(importer.spritePixelsToUnits - 64f) > 0.01f)
+            {
+                importer.spritePixelsToUnits = 64f;
+                var settings = new TextureImporterSettings();
+                importer.ReadTextureSettings(settings);
+                settings.spriteMeshType = SpriteMeshType.FullRect;
+                importer.SetTextureSettings(settings);
+                importer.wrapMode = TextureWrapMode.Repeat;
+                importer.filterMode = FilterMode.Point;
+                importer.SaveAndReimport();
+            }
+
             var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
             if (sprite != null) return sprite;
-            // Freshly generated PNG that has not been set up as a sprite yet.
-            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer == null) throw new System.IO.FileNotFoundException("Missing decor sprite " + path + " (run Tools/GenEnvDecor.ps1)");
             importer.textureType = TextureImporterType.Sprite;
             importer.spriteImportMode = SpriteImportMode.Single;
             importer.mipmapEnabled = false;
             importer.alphaIsTransparency = true;
-            if (name.StartsWith("Env_FloorPat") || name.StartsWith("Env_VoidGrid"))
+            if (wantGridPpu)
             {
+                importer.spritePixelsToUnits = 64f;
                 var settings = new TextureImporterSettings();
                 importer.ReadTextureSettings(settings);
                 settings.spriteMeshType = SpriteMeshType.FullRect;

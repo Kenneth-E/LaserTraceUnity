@@ -8,16 +8,12 @@ using UnityEngine.UI;
 namespace LaserTrace.Presentation
 {
     /// <summary>
-    /// The full-screen view of one story panel, with no words at all. Predict panels: pick the exit(s) and confirm (tick); a wrong
-    /// guess shows where the laser really went, then the panel resets for another try (no penalty, like The Witness). Route and
-    /// Branch panels: turn pieces and fire (play).
+    /// The full-screen view of one story panel. Predict panels: pick the exit(s) and confirm (tick); a wrong guess shows where the
+    /// laser really went, then resets for another try. Route and Branch panels: turn pieces and fire (play).
     ///
-    /// Everything that used to be text is a picture: the header is a row of dots (the panel's set, in its wing's colour), the
-    /// buttons are icons, the result is a big tick or cross, and the tap counter is a row of dots against par with a gold star for
-    /// a flawless solve. The hint button does not explain anything: it pulses what you can interact with.
-    ///
-    /// Solved panels can be reopened and replayed as often as you like: replaying never un-solves anything (except that a Branch
-    /// panel re-routes the world to whichever exit you pick this time).
+    /// Color-coded by game mode (<see cref="StoryPanel.ModeColor"/>: Predict = cyan, Route = amber-orange, Branch = violet),
+    /// supports stepping directly between sequential panels in the same room without walking, and closes briskly when finishing a
+    /// standalone or room-capstone panel.
     /// </summary>
     public sealed class PanelScreen : MonoBehaviour
     {
@@ -28,15 +24,16 @@ namespace LaserTrace.Presentation
         [SerializeField] private Button clearButton;
         [SerializeField] private Image clearIcon;
         [SerializeField] private Button closeButton;
-        [Tooltip("Optional hint button: pulses the entry / the pieces you can turn.")]
+        [Tooltip("Legacy hint button reference (permanently hidden).")]
         [SerializeField] private Button hintButton;
         [Tooltip("Big tick / cross shown over the board after a shot.")]
         [SerializeField] private Image feedbackIcon;
-        [Tooltip("Row of dots at the top: the panel's set (or one dot), tinted with the wing's colour.")]
+        [Tooltip("Row of dots at the top: the panel's set (or one dot), tinted with the wing/mode colour.")]
         [SerializeField] private RectTransform headerRoot;
         [Tooltip("Row of dots at the bottom: taps against par, and a star once you have solved it flawlessly.")]
         [SerializeField] private RectTransform statusRoot;
 
+        private StoryWorld _world;
         private StoryPanel _panel;
         private Action<StoryPanel> _onSolved;
         private Action _onClosed;
@@ -50,6 +47,10 @@ namespace LaserTrace.Presentation
         private CanvasGroup _group;
         private string _statusSignature = "";
         private Color _wingTint = Theme.Cyan;
+        private Color _modeTint = StoryPanel.PredictColor;
+
+        private Button _prevPanelButton;
+        private Button _nextPanelButton;
 
         /// <summary>For Branch panels, the 0-based exit chosen by the shot that just solved the panel (-1 otherwise). Valid inside the solved callback.</summary>
         public int ResultChoice { get; private set; }
@@ -66,6 +67,11 @@ namespace LaserTrace.Presentation
         public PuzzleRound PredictRound { get { return _predict; } }
         public RouteRound RouteRound { get { return _route; } }
 
+        public void BindWorld(StoryWorld world)
+        {
+            _world = world;
+        }
+
         private void Awake()
         {
             if (root != null)
@@ -74,16 +80,36 @@ namespace LaserTrace.Presentation
                 if (_group == null) _group = root.AddComponent<CanvasGroup>();
                 if (_panel == null) root.SetActive(false);
             }
-            // Procedural sprites are generated at runtime, so the icons are assigned here rather than saved in the scene.
+            if (hintButton != null) hintButton.gameObject.SetActive(false);
+
             SetIcon(confirmButton, ProceduralSprites.IconCheck);
             SetIcon(clearButton, ProceduralSprites.RotatorCounter);
             SetIcon(closeButton, ProceduralSprites.IconCross);
-            SetIcon(hintButton, ProceduralSprites.IconHint);
             UiFactory.SetOnClick(confirmButton, Confirm);
             UiFactory.SetOnClick(clearButton, ClearOrReset);
             UiFactory.SetOnClick(closeButton, Close);
-            UiFactory.SetOnClick(hintButton, () => { if (_open && !_busy) StartCoroutine(PulseHint()); });
+            EnsureSequenceNavButtons();
             if (board != null) board.CellClicked += OnCellClicked;
+        }
+
+        private void EnsureSequenceNavButtons()
+        {
+            if (root == null || _prevPanelButton != null) return;
+            Transform parent = root.transform;
+            _prevPanelButton = MakeSideNavButton(parent, "PrevPanelButton", new Vector2(-478f, 10f), 180f, () => StepSequence(-1));
+            _nextPanelButton = MakeSideNavButton(parent, "NextPanelButton", new Vector2(478f, 10f), 0f, () => StepSequence(1));
+        }
+
+        private static Button MakeSideNavButton(Transform parent, string name, Vector2 pos, float iconAngle, Action onClick)
+        {
+            Text label;
+            Button btn = UiFactory.MakeButton(parent, name, "", null, 20, Theme.ButtonGrey, new Vector2(0.5f, 0.5f), pos, new Vector2(68f, 112f), out label);
+            if (label != null) Destroy(label.gameObject);
+            RectTransform iconRt = UiFactory.Place(UiFactory.Create("Icon", btn.transform), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(36f, 36f));
+            iconRt.localEulerAngles = new Vector3(0f, 0f, iconAngle);
+            UiFactory.AddImage(iconRt, Color.white, ProceduralSprites.Arrow);
+            UiFactory.SetOnClick(btn, () => onClick());
+            return btn;
         }
 
         private static void SetIcon(Button button, Sprite sprite)
@@ -96,9 +122,24 @@ namespace LaserTrace.Presentation
 
         public void Open(StoryPanel panel, Action<StoryPanel> onSolved, Action onClosed)
         {
-            _panel = panel;
+            EnsureSequenceNavButtons();
+            if (hintButton != null) hintButton.gameObject.SetActive(false);
+
+            bool alreadyOpen = _open;
             _onSolved = onSolved;
             _onClosed = onClosed;
+            _open = true;
+            StopAllCoroutines();
+            root.SetActive(true);
+            if (!alreadyOpen) StartCoroutine(Fade(true));
+            else if (_group != null) _group.alpha = 1f;
+
+            LoadPanelIntoView(panel);
+        }
+
+        private void LoadPanelIntoView(StoryPanel panel)
+        {
+            _panel = panel;
             _predict = null;
             _route = null;
             _busy = false;
@@ -107,24 +148,31 @@ namespace LaserTrace.Presentation
             _statusSignature = "";
             ResultChoice = -1;
             ResultEffort = 0;
-            _open = true;
-            StopAllCoroutines();
-            root.SetActive(true);
-            StartCoroutine(Fade(true));
             HideFeedback();
 
             StoryRoom room = StoryRooms.At(panel.Position);
             _wingTint = room != null ? room.Tint : Theme.Cyan;
+            _modeTint = panel.ModeColor;
+
             var outline = board != null ? board.GetComponent<Outline>() : null;
-            if (outline != null) outline.effectColor = new Color(_wingTint.r, _wingTint.g, _wingTint.b, 0.45f);
+            if (outline != null) outline.effectColor = new Color(_modeTint.r, _modeTint.g, _modeTint.b, 0.80f);
+            if (confirmButton != null && confirmButton.targetGraphic != null)
+            {
+                Color btnColor = panel.Kind == StoryPanelKind.Route
+                    ? new Color(0.84f, 0.44f, 0.12f, 1f)
+                    : (panel.Kind == StoryPanelKind.Branch
+                        ? new Color(0.58f, 0.24f, 0.82f, 1f)
+                        : new Color(0.12f, 0.62f, 0.78f, 1f));
+                confirmButton.targetGraphic.color = btnColor;
+            }
+
             BuildHeader(panel);
-            if (board != null) board.BeamColor = Color.Lerp(Theme.Laser, _wingTint, 0.35f);
+            if (board != null) board.BeamColor = Color.Lerp(Theme.Laser, _modeTint, 0.38f);
 
             StoryPanelSpec spec = panel.puzzle != null ? panel.puzzle.ToSpec() : null;
             StoryPanelValidation validation = spec != null ? spec.Validate() : null;
             if (spec == null || !validation.IsValid)
             {
-                // Authoring mistake: log it for the designer, and show a cross rather than a broken board.
                 string why = spec == null ? "no puzzle assigned" : string.Join("\n", validation.Errors);
                 Debug.LogError("Story panel " + panel.panelId + " cannot be played: " + why, panel);
                 ShowBrokenPanel();
@@ -145,9 +193,32 @@ namespace LaserTrace.Presentation
             if (confirmIcon != null) confirmIcon.sprite = _route != null ? ProceduralSprites.IconPlay : ProceduralSprites.IconCheck;
             if (clearIcon != null) clearIcon.sprite = ProceduralSprites.RotatorCounter;
             RefreshControls();
+        }
 
-            // The very first panel nudges the player once; everywhere else the hint button is there if they want it.
-            if (panel.showHints) StartCoroutine(DelayedHint());
+        private StoryPanel GetAdjacentPanel(int delta)
+        {
+            if (_panel == null) return null;
+            if (_world != null) return _world.GetSequenceNeighbor(_panel, delta);
+
+            // Fallback when opened without StoryWorld (e.g. direct preview tests): step within same-room StorySet members.
+            if (_panel.set == null || _panel.set.members == null) return null;
+            int idx = Array.IndexOf(_panel.set.members, _panel);
+            if (idx < 0) return null;
+            int next = idx + delta;
+            if (next < 0 || next >= _panel.set.members.Length) return null;
+            StoryPanel candidate = _panel.set.members[next];
+            if (candidate == null || !candidate.IsPowered) return null;
+            return StoryRooms.At(candidate.Position) == StoryRooms.At(_panel.Position) ? candidate : null;
+        }
+
+        private void StepSequence(int delta)
+        {
+            if (!IsOpen || _busy) return;
+            StoryPanel target = GetAdjacentPanel(delta);
+            if (target == null) return;
+            SoundPlayer.PlayTick(true);
+            if (_world != null) _world.MovePlayerNearPanel(target);
+            LoadPanelIntoView(target);
         }
 
         public void Close()
@@ -164,10 +235,9 @@ namespace LaserTrace.Presentation
             if (closed != null) closed();
         }
 
-        /// <summary>A short fade (with a slight settle-in of the board) so panels glide in and out instead of popping.</summary>
         private IEnumerator Fade(bool fadeIn)
         {
-            float seconds = fadeIn ? 0.16f : 0.12f;
+            float seconds = fadeIn ? 0.14f : 0.10f;
             Transform boardTransform = board != null ? board.transform : null;
             for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
             {
@@ -186,10 +256,14 @@ namespace LaserTrace.Presentation
         {
             if (!IsOpen) return;
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
-            if (keyboard != null)
+            if (keyboard != null && !_busy)
             {
                 if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame) Confirm();
-                if (keyboard.backspaceKey.wasPressedThisFrame) ClearOrReset();
+                else if (keyboard.backspaceKey.wasPressedThisFrame) ClearOrReset();
+                else if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame || keyboard.leftBracketKey.wasPressedThisFrame)
+                    StepSequence(-1);
+                else if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame || keyboard.rightBracketKey.wasPressedThisFrame)
+                    StepSequence(1);
             }
             RefreshControls();
         }
@@ -220,22 +294,54 @@ namespace LaserTrace.Presentation
             confirmButton.gameObject.SetActive(false);
             clearButton.gameObject.SetActive(false);
             if (hintButton != null) hintButton.gameObject.SetActive(false);
+            if (_prevPanelButton != null) _prevPanelButton.gameObject.SetActive(false);
+            if (_nextPanelButton != null) _nextPanelButton.gameObject.SetActive(false);
             if (statusRoot != null) UiFactory.DestroyChildren(statusRoot);
         }
 
-        /// <summary>A row of dots: one per panel in the set (solved ones lit), tinted with the wing's colour. One dot for a loose panel.</summary>
+        /// <summary>
+        /// Header row: one dot per panel in the set, color-coded by each member's game mode (or solved green), with the current
+        /// panel enlarged and clickable dots to jump straight between powered panels in the same room.
+        /// </summary>
         private void BuildHeader(StoryPanel panel)
         {
             if (headerRoot == null) return;
             UiFactory.DestroyChildren(headerRoot);
-            int total = panel.set != null && panel.set.Total > 0 ? panel.set.Total : 1;
-            int solved = panel.set != null && panel.set.Total > 0 ? panel.set.SolvedCount(GameContext.Progress) : 0;
-            BuildDotRow(headerRoot, total, 18f, 34f, i =>
+            StoryPanel[] members = panel.set != null && panel.set.members != null && panel.set.members.Length > 0
+                ? panel.set.members
+                : new[] { panel };
+            int total = members.Length;
+            const float spacing = 36f;
+            float width = (total - 1) * spacing;
+            StoryRoom curRoom = StoryRooms.At(panel.Position);
+
+            for (int i = 0; i < total; i++)
             {
-                bool lit = panel.set != null && i < solved;
-                Color c = lit ? (panel.set != null ? panel.set.litColor : Theme.Green) : _wingTint;
-                return new DotStyle { Sprite = lit || panel.set == null ? ProceduralSprites.Dot : ProceduralSprites.DotHollow, Color = lit || panel.set == null ? c : new Color(c.r, c.g, c.b, 0.7f) };
-            });
+                StoryPanel m = members[i];
+                bool isCurrent = m == panel;
+                bool solved = m != null && GameContext.Progress != null && GameContext.Progress.IsStorySolved(m.panelId);
+                Color modeC = m != null ? m.ModeColor : _modeTint;
+                Color dotColor = isCurrent ? modeC : (solved ? StoryPanel.SolvedColor : new Color(modeC.r, modeC.g, modeC.b, m != null && m.IsPowered ? 0.78f : 0.32f));
+                float size = isCurrent ? 24f : 17f;
+
+                RectTransform rt = UiFactory.Place(UiFactory.Create("Dot" + i, headerRoot), new Vector2(0.5f, 0.5f),
+                    new Vector2(-width / 2f + i * spacing, 0f), new Vector2(size, size));
+                Sprite sp = (solved || isCurrent) ? ProceduralSprites.Dot : ProceduralSprites.DotHollow;
+                UiFactory.AddImage(rt, dotColor, sp);
+
+                if (!isCurrent && m != null && m.IsPowered && StoryRooms.At(m.Position) == curRoom)
+                {
+                    var btn = rt.gameObject.AddComponent<Button>();
+                    StoryPanel target = m;
+                    UiFactory.SetOnClick(btn, () =>
+                    {
+                        if (!IsOpen || _busy) return;
+                        SoundPlayer.PlayTick(true);
+                        if (_world != null) _world.MovePlayerNearPanel(target);
+                        LoadPanelIntoView(target);
+                    });
+                }
+            }
         }
 
         // ------------------------------------------------------------------ input
@@ -303,7 +409,7 @@ namespace LaserTrace.Presentation
 
             ShowFeedback(ProceduralSprites.IconCross, Theme.Red, true);
             SoundPlayer.PlayAnswer(false);
-            yield return WaitForTapOrSeconds(0.8f, 0.25f);
+            yield return WaitForTapOrSeconds(0.65f, 0.2f);
             HideFeedback();
             StartPredict();
             _busy = false;
@@ -321,7 +427,7 @@ namespace LaserTrace.Presentation
 
             ShowFeedback(ProceduralSprites.IconCross, shot.IsValid ? Theme.Orange : Theme.Red, true);
             SoundPlayer.PlayAnswer(false);
-            yield return WaitForTapOrSeconds(0.8f, 0.25f);
+            yield return WaitForTapOrSeconds(0.65f, 0.2f);
             HideFeedback();
             ShowRouteBoard();
             _busy = false;
@@ -336,9 +442,25 @@ namespace LaserTrace.Presentation
             ResultWasReplay = panel.IsSolved;
             ResultChoice = _route != null ? _route.ChosenTarget : -1;
             ResultEffort = _route != null ? _route.Moves : _attempts;
-            // Hold the payoff: the finished beam stays lit so the player can admire the path they made. Any click or key moves on.
-            yield return WaitForTapOrSeconds(2.2f, 0.6f);
+            RefreshStatus(ResultEffort);
+
+            // Snappy post-solve beat (0.55s, skippable after 0.15s) instead of the old 2.2s pause.
+            yield return WaitForTapOrSeconds(0.55f, 0.15f);
             _busy = false;
+
+            // Check if this first-time solve unlocks a direct next panel in the same room's sequence; if so, advance directly!
+            if (!ResultWasReplay && _world != null && _onSolved != null && _world.WillUnlockNextInRoom(panel))
+            {
+                _onSolved(panel);
+                StoryPanel next = _world.NextUnsolvedInRoomSequence(panel);
+                if (next != null && next.IsPowered)
+                {
+                    _world.MovePlayerNearPanel(next);
+                    LoadPanelIntoView(next);
+                    yield break;
+                }
+            }
+
             Action<StoryPanel> solved = _onSolved;
             _onSolved = null;
             Close();
@@ -364,11 +486,10 @@ namespace LaserTrace.Presentation
             feedbackIcon.rectTransform.localScale = Vector3.one;
         }
 
-        /// <summary>The tick or cross pops in with a little overshoot.</summary>
         private IEnumerator PopFeedback()
         {
             RectTransform rt = feedbackIcon.rectTransform;
-            const float seconds = 0.22f;
+            const float seconds = 0.18f;
             for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
             {
                 float f = t / seconds;
@@ -379,7 +500,6 @@ namespace LaserTrace.Presentation
             rt.localScale = Vector3.one;
         }
 
-        /// <summary>Waits <paramref name="seconds"/>, or until the player clicks or presses a key (ignored for the first <paramref name="minimum"/> seconds).</summary>
         private static IEnumerator WaitForTapOrSeconds(float seconds, float minimum)
         {
             for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
@@ -397,94 +517,62 @@ namespace LaserTrace.Presentation
                 || (keyboard != null && keyboard.anyKey.wasPressedThisFrame);
         }
 
-        private IEnumerator DelayedHint()
-        {
-            yield return new WaitForSeconds(0.6f);
-            if (_open && !_busy) yield return PulseHint();
-        }
+        // ------------------------------------------------------------------ status dots
 
-        /// <summary>
-        /// The wordless hint: the cells you can act on swell and settle twice. Predict: the entry (where the light starts).
-        /// Route/Branch: every piece you can turn, and the exit marks you are aiming for.
-        /// </summary>
-        private IEnumerator PulseHint()
-        {
-            var cells = new List<Transform>();
-            if (_route != null)
-            {
-                foreach (Pos p in RouteSolver.TappablePieces(_route.Grid)) AddCell(cells, p);
-                foreach (Pos p in _route.Puzzle.Targets) AddCell(cells, p);
-            }
-            else if (_predictPuzzle != null)
-            {
-                AddCell(cells, _predictPuzzle.Grid.Entry);
-            }
-            if (cells.Count == 0) yield break;
-
-            const float seconds = 0.9f;
-            for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
-            {
-                float swell = 1f + 0.22f * Mathf.Abs(Mathf.Sin(t / seconds * Mathf.PI * 2f));
-                foreach (Transform cell in cells) if (cell != null) cell.localScale = Vector3.one * swell;
-                yield return null;
-            }
-            foreach (Transform cell in cells) if (cell != null) cell.localScale = Vector3.one;
-        }
-
-        private void AddCell(List<Transform> cells, Pos p)
-        {
-            CellView view = board.GetCell(p);
-            if (view != null) cells.Add(view.transform);
-        }
-
-        // ------------------------------------------------------------------ dots
-
-        private struct DotStyle
-        {
-            public Sprite Sprite;
-            public Color Color;
-        }
-
-        private static void BuildDotRow(RectTransform parent, int count, float size, float spacing, Func<int, DotStyle> style)
-        {
-            float width = (count - 1) * spacing;
-            for (int i = 0; i < count; i++)
-            {
-                DotStyle s = style(i);
-                RectTransform rt = UiFactory.Place(UiFactory.Create("Dot" + i, parent), new Vector2(0.5f, 0.5f), new Vector2(-width / 2f + i * spacing, 0f), new Vector2(size, size));
-                UiFactory.AddImage(rt, s.Color, s.Sprite);
-            }
-        }
-
-        /// <summary>Taps as dots against par (extra taps are orange), plus a gold star once you have solved it flawlessly.</summary>
-        private void RefreshStatus()
+        private void RefreshStatus(int justSolvedEffort = 0)
         {
             if (statusRoot == null || _panel == null) return;
             int par = _route != null ? _route.Puzzle.Par : 0;
             int moves = _route != null ? _route.Moves : 0;
-            bool flawless = _panel.Best > 0 && (_route != null ? _panel.Best <= par : _panel.Best == 1);
-            string signature = (_route != null ? "r" : "p") + par + ":" + moves + ":" + (flawless ? 1 : 0) + ":" + (_panel.Best > 0 ? 1 : 0);
+            int best = _panel.Best;
+            if (justSolvedEffort > 0 && (best <= 0 || justSolvedEffort < best)) best = justSolvedEffort;
+            bool hasBest = best > 0;
+            bool flawless = hasBest && (_route != null ? best <= par : best == 1);
+            int predictTargetCount = _predictPuzzle != null ? _predictPuzzle.ExitCount : 0;
+            int predictPicked = _predict != null ? _predict.Selection.Count : 0;
+
+            string signature = (_route != null ? "r" : "p") + par + ":" + moves + ":" + predictTargetCount + ":" + predictPicked + ":" + (flawless ? 1 : 0) + ":" + (hasBest ? 1 : 0);
             if (signature == _statusSignature) return;
             _statusSignature = signature;
 
             UiFactory.DestroyChildren(statusRoot);
-            int dots = _route != null ? Mathf.Max(par, moves) : 0;
             const float spacing = 34f;
-            float width = (dots - 1) * spacing;
-            if (dots > 0)
+
+            if (_route != null)
             {
+                int dots = Mathf.Max(par, moves);
+                float width = (dots - 1) * spacing;
                 for (int i = 0; i < dots; i++)
                 {
                     bool filled = i < moves;
-                    Color c = i >= par ? Theme.Orange : Theme.Cyan;
-                    RectTransform rt = UiFactory.Place(UiFactory.Create("Tap" + i, statusRoot), new Vector2(0.5f, 0.5f), new Vector2(-width / 2f + i * spacing - (flawless ? 20f : 0f), 0f), new Vector2(18f, 18f));
+                    Color c = i >= par ? Theme.Orange : _modeTint;
+                    RectTransform rt = UiFactory.Place(UiFactory.Create("Tap" + i, statusRoot), new Vector2(0.5f, 0.5f),
+                        new Vector2(-width / 2f + i * spacing - (hasBest ? 20f : 0f), 0f), new Vector2(18f, 18f));
                     UiFactory.AddImage(rt, filled ? c : new Color(c.r, c.g, c.b, 0.55f), filled ? ProceduralSprites.Dot : ProceduralSprites.DotHollow);
                 }
+                if (hasBest)
+                {
+                    float starX = dots > 0 ? width / 2f + 44f - 20f : 0f;
+                    RectTransform star = UiFactory.Place(UiFactory.Create("Star", statusRoot), new Vector2(0.5f, 0.5f), new Vector2(starX, 0f), new Vector2(30f, 30f));
+                    UiFactory.AddImage(star, flawless ? Theme.Yellow : new Color(0.35f, 0.38f, 0.46f, 1f), ProceduralSprites.Star);
+                }
             }
-            if (_panel.Best > 0)
+            else if (predictTargetCount > 1)
             {
-                float starX = dots > 0 ? width / 2f + 44f - (flawless ? 20f : 0f) : 0f;
-                RectTransform star = UiFactory.Place(UiFactory.Create("Star", statusRoot), new Vector2(0.5f, 0.5f), new Vector2(starX, 0f), new Vector2(30f, 30f));
+                // Multi-exit Predict (Splitters): show required exit slots so players see how many exits to select.
+                float width = (predictTargetCount - 1) * spacing;
+                for (int i = 0; i < predictTargetCount; i++)
+                {
+                    bool filled = i < predictPicked;
+                    RectTransform rt = UiFactory.Place(UiFactory.Create("Pick" + i, statusRoot), new Vector2(0.5f, 0.5f),
+                        new Vector2(-width / 2f + i * spacing, 0f), new Vector2(18f, 18f));
+                    UiFactory.AddImage(rt, filled ? Theme.Yellow : new Color(_modeTint.r, _modeTint.g, _modeTint.b, 0.65f),
+                        filled ? ProceduralSprites.Dot : ProceduralSprites.DotHollow);
+                }
+            }
+            else if (hasBest)
+            {
+                RectTransform star = UiFactory.Place(UiFactory.Create("Star", statusRoot), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(30f, 30f));
                 UiFactory.AddImage(star, flawless ? Theme.Yellow : new Color(0.35f, 0.38f, 0.46f, 1f), ProceduralSprites.Star);
             }
         }
@@ -493,14 +581,26 @@ namespace LaserTrace.Presentation
         {
             if (!IsOpen || _panel == null) return;
             if (closeButton != null) closeButton.interactable = !_busy;
-            if (hintButton != null) hintButton.interactable = !_busy && !_readOnly;
-            bool interactive = !_busy && !_readOnly;
+            if (hintButton != null) hintButton.gameObject.SetActive(false);
 
-            if (_readOnly && _route == null && _predict == null) return; // a broken panel: the cross is already up
+            StoryPanel prev = GetAdjacentPanel(-1);
+            StoryPanel next = GetAdjacentPanel(1);
+            if (_prevPanelButton != null)
+            {
+                _prevPanelButton.gameObject.SetActive(prev != null);
+                _prevPanelButton.interactable = !_busy && prev != null;
+            }
+            if (_nextPanelButton != null)
+            {
+                _nextPanelButton.gameObject.SetActive(next != null);
+                _nextPanelButton.interactable = !_busy && next != null;
+            }
+
+            bool interactive = !_busy && !_readOnly;
+            if (_readOnly && _route == null && _predict == null) return;
 
             if (_readOnly)
             {
-                // Just solved; the screen is about to close.
                 confirmButton.interactable = false;
                 clearButton.interactable = false;
                 return;

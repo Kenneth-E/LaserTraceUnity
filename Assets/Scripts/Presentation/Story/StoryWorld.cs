@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using LaserTrace.Core;
@@ -8,8 +9,8 @@ using UnityEngine.UI;
 namespace LaserTrace.Presentation
 {
     /// <summary>
-    /// Runs the facility: finds every panel, door and cable in the scene, applies the saved progress, places the player, shows the
-    /// "use panel" prompt, opens panels, records solves and saves where the player is. Esc pauses.
+    /// Runs the facility: finds every panel, gate and cable in the scene, applies saved progress, places the player, shows area
+    /// entry banners (~1s at top of screen), opens panels (with in-room sequence stepping), records solves, and saves player position.
     /// </summary>
     public sealed class StoryWorld : MonoBehaviour
     {
@@ -36,12 +37,13 @@ namespace LaserTrace.Presentation
         private readonly List<StoryPanel> _panels = new List<StoryPanel>();
         private readonly List<IStoryReactive> _reactives = new List<IStoryReactive>();
         private readonly List<StoryShard> _shards = new List<StoryShard>();
-        private ShardHud _hud;
         private readonly List<StoryShortcut> _shortcuts = new List<StoryShortcut>();
+        private ShardHud _hud;
         private bool _travelling;
         private float _shortcutReadyAt;
         private float _nextAutosave;
         private Coroutine _toast;
+        private string _currentAreaName = "";
 
         public GameProgress Progress { get { return GameContext.Progress; } }
         public IReadOnlyList<StoryPanel> Panels { get { return _panels; } }
@@ -71,7 +73,9 @@ namespace LaserTrace.Presentation
             }
             CheckIds();
 
+            if (panelScreen != null) panelScreen.BindWorld(this);
             player.Bind(this);
+
             Vector2 defaultSpawn = spawnPoint != null ? (Vector2)spawnPoint.position : new Vector2(0f, -8f);
             if (Progress.Data.StoryHasPosition && IsInsideFacility(new Vector2((float)Progress.Data.StoryX, (float)Progress.Data.StoryY)))
             {
@@ -94,7 +98,18 @@ namespace LaserTrace.Presentation
             if (pauseMenu != null) pauseMenu.SetActive(false);
             if (toastText != null) toastText.text = "";
             if (controlsHint != null) controlsHint.gameObject.SetActive(Progress.StorySolvedCount == 0);
-            DiscoverRoom();
+
+            // Seed initial area name and briefly announce it upon entering the facility.
+            StoryRoom startRoom = StoryRooms.At(player.Position);
+            if (startRoom != null)
+            {
+                Progress.VisitStoryRoom(startRoom.Id);
+                if (!string.IsNullOrEmpty(startRoom.AreaName))
+                {
+                    _currentAreaName = startRoom.AreaName;
+                    ShowAreaBanner(startRoom.AreaName, startRoom.Tint);
+                }
+            }
 
             RefreshAll(false);
             _hud = ShardHud.Create(this);
@@ -143,7 +158,8 @@ namespace LaserTrace.Presentation
                 FeelSettings.Toggle();
                 Toast(FeelSettings.ReducedEffects ? "EFFECTS: REDUCED" : "EFFECTS: FULL");
             }
-            if (keyboard != null && keyboard.tabKey.wasPressedThisFrame && mapScreen != null && !panelScreen.IsOpen && !IsPaused) mapScreen.Toggle(this);
+            if (keyboard != null && keyboard.tabKey.wasPressedThisFrame && mapScreen != null && !panelScreen.IsOpen && !IsPaused)
+                mapScreen.Toggle(this);
 
             player.Frozen = panelScreen.IsOpen || IsPaused || _travelling || (mapScreen != null && mapScreen.IsOpen);
             DiscoverRoom();
@@ -158,15 +174,15 @@ namespace LaserTrace.Presentation
             }
         }
 
-        // ------------------------------------------------------------------ panels
+        // ------------------------------------------------------------------ panels & sequence stepping
 
-        /// <summary>The panel whose tile contains <paramref name="worldPoint"/>, if any.</summary>
+        /// <summary>The panel whose kiosk footprint contains <paramref name="worldPoint"/>, if any (tightened hitbox).</summary>
         public StoryPanel PanelAt(Vector2 worldPoint)
         {
             foreach (StoryPanel panel in _panels)
             {
                 Vector2 d = worldPoint - panel.Position;
-                if (Mathf.Abs(d.x) <= 0.55f && Mathf.Abs(d.y) <= 0.55f) return panel;
+                if (Mathf.Abs(d.x) <= 0.36f && Mathf.Abs(d.y) <= 0.36f) return panel;
             }
             return null;
         }
@@ -193,9 +209,100 @@ namespace LaserTrace.Presentation
             return best;
         }
 
+        /// <summary>
+        /// Returns the previous (<paramref name="delta"/> = -1) or next (+1) powered panel in the same room's sequence,
+        /// allowing players to move through a set of panels without walking between kiosks.
+        /// </summary>
+        public StoryPanel GetSequenceNeighbor(StoryPanel current, int delta)
+        {
+            if (current == null || delta == 0) return null;
+            StoryRoom curRoom = StoryRooms.At(current.Position);
+            if (curRoom == null) return null;
+
+            if (current.set != null && current.set.members != null && current.set.members.Length > 1)
+            {
+                int idx = Array.IndexOf(current.set.members, current);
+                if (idx >= 0)
+                {
+                    for (int step = idx + delta; step >= 0 && step < current.set.members.Length; step += delta)
+                    {
+                        StoryPanel candidate = current.set.members[step];
+                        if (candidate == null) continue;
+                        if (StoryRooms.At(candidate.Position) != curRoom) break; // do not cross into another room
+                        if (candidate.IsPowered) return candidate;
+                        if (delta > 0) break; // next panel in chain is unpowered; cannot skip past it
+                    }
+                }
+            }
+
+            // Fallback for custom panels chained via poweredBy inside the same room without a StorySet.
+            if (delta > 0)
+            {
+                foreach (StoryPanel p in _panels)
+                {
+                    if (p == current || !p.IsPowered || StoryRooms.At(p.Position) != curRoom) continue;
+                    if (p.poweredBy != null && Array.IndexOf(p.poweredBy, current) >= 0) return p;
+                }
+            }
+            else if (current.poweredBy != null)
+            {
+                foreach (StoryPanel src in current.poweredBy)
+                    if (src != null && src.IsPowered && StoryRooms.At(src.Position) == curRoom) return src;
+            }
+            return null;
+        }
+
+        /// <summary>True if solving <paramref name="current"/> will leave an unsolved next panel in the same room ready to play.</summary>
+        public bool WillUnlockNextInRoom(StoryPanel current)
+        {
+            if (current == null) return false;
+            StoryRoom curRoom = StoryRooms.At(current.Position);
+            if (curRoom == null) return false;
+
+            if (current.set != null && current.set.members != null)
+            {
+                int idx = Array.IndexOf(current.set.members, current);
+                if (idx >= 0 && idx + 1 < current.set.members.Length)
+                {
+                    StoryPanel next = current.set.members[idx + 1];
+                    if (next != null && !next.IsSolved && StoryRooms.At(next.Position) == curRoom) return true;
+                }
+            }
+
+            foreach (StoryPanel p in _panels)
+            {
+                if (p == current || p.IsSolved || StoryRooms.At(p.Position) != curRoom) continue;
+                if (p.poweredBy != null && Array.IndexOf(p.poweredBy, current) >= 0) return true;
+            }
+            return false;
+        }
+
+        public StoryPanel NextUnsolvedInRoomSequence(StoryPanel current)
+        {
+            StoryPanel next = GetSequenceNeighbor(current, 1);
+            return next != null && !next.IsSolved ? next : null;
+        }
+
+        /// <summary>Repositions the player cleanly in front of <paramref name="target"/> when stepping through a panel sequence.</summary>
+        public void MovePlayerNearPanel(StoryPanel target)
+        {
+            if (target == null || player == null) return;
+            StoryRoom room = StoryRooms.At(target.Position);
+            Vector2 stand = target.Position + new Vector2(0f, -0.95f);
+            if (room != null)
+            {
+                const float pad = 0.75f;
+                if (stand.y < room.Bounds.yMin + pad) stand = target.Position + new Vector2(0f, 0.95f);
+                stand.x = Mathf.Clamp(stand.x, room.Bounds.xMin + pad, room.Bounds.xMax - pad);
+                stand.y = Mathf.Clamp(stand.y, room.Bounds.yMin + pad, room.Bounds.yMax - pad);
+            }
+            player.Teleport(stand);
+            DiscoverRoom();
+            SavePosition();
+        }
+
         // ------------------------------------------------------------------ shortcut gates
 
-        /// <summary>Stepping into an open gate carries the player to its partner.</summary>
         private void UpdateShortcuts()
         {
             if (_travelling || player.Frozen || Time.unscaledTime < _shortcutReadyAt) return;
@@ -231,7 +338,6 @@ namespace LaserTrace.Presentation
 
         // ------------------------------------------------------------------ prism shards
 
-        /// <summary>Walking into an available shard picks it up.</summary>
         private void CollectNearbyShards()
         {
             if (player.Frozen) return;
@@ -241,20 +347,16 @@ namespace LaserTrace.Presentation
                 if (!shard.Available || shard.Collected) continue;
                 if (Vector2.Distance(at, shard.Position) > 0.9f) continue;
                 CollectShard(shard);
-                break; // one per frame keeps each pickup readable
+                break;
             }
         }
 
-        /// <summary>
-        /// The reward moment: saved, then celebrated with sound, a burst of sparks, a camera punch, a brief hit-stop, the gem
-        /// flying into the collection row and the hub's Spectrum Wall filling.
-        /// </summary>
         private void CollectShard(StoryShard shard)
         {
             Vector3 at = shard.transform.position;
             Color tint = shard.Tint;
             Progress.FindStoryShard(shard.shardId);
-            shard.Refresh(this, false);   // marks it collected and hides the gem
+            shard.Refresh(this, false);
             ShardBurst.Spawn(at, tint);
             SoundPlayer.PlayShardPickup(Progress.FoundShardCount);
             if (cameraFollow != null) cameraFollow.Punch(0.2f);
@@ -276,11 +378,17 @@ namespace LaserTrace.Presentation
             Time.timeScale = 1f;
         }
 
-        /// <summary>Records the room the player is standing in so the map can show it.</summary>
+        /// <summary>Records the room the player is standing in and flashes a ~1s area title banner whenever entering a new area.</summary>
         private void DiscoverRoom()
         {
             StoryRoom room = StoryRooms.At(player.Position);
-            if (room != null) Progress.VisitStoryRoom(room.Id);
+            if (room == null) return;
+            Progress.VisitStoryRoom(room.Id);
+            if (!string.IsNullOrEmpty(room.AreaName) && room.AreaName != _currentAreaName)
+            {
+                _currentAreaName = room.AreaName;
+                ShowAreaBanner(room.AreaName, room.Tint);
+            }
         }
 
         public void TryInteract()
@@ -290,13 +398,11 @@ namespace LaserTrace.Presentation
             if (panel != null) UsePanel(panel);
         }
 
-        /// <summary>Opens a panel if it has power; otherwise explains why not.</summary>
         public void UsePanel(StoryPanel panel)
         {
             if (panel == null || panelScreen.IsOpen || IsPaused) return;
             if (!panel.IsPowered)
             {
-                // No words: the dark screen already says it. Just a thud.
                 SoundPlayer.PlayAnswer(false);
                 return;
             }
@@ -314,10 +420,8 @@ namespace LaserTrace.Presentation
             RefreshAll(true);
         }
 
-        /// <summary>Re-applies saved progress to every panel, door and cable.</summary>
         public void RefreshAll(bool animate)
         {
-            // Panels first: doors and cables read panel state.
             foreach (StoryPanel panel in _panels) panel.Refresh(this, animate);
             foreach (IStoryReactive reactive in _reactives)
                 if (!(reactive is StoryPanel)) reactive.Refresh(this, animate);
@@ -335,26 +439,40 @@ namespace LaserTrace.Presentation
             promptText.text = near != null && near.IsPowered ? "[E]" : "";
         }
 
+        public void ShowAreaBanner(string areaName, Color areaTint)
+        {
+            if (toastText == null || string.IsNullOrEmpty(areaName)) return;
+            if (_toast != null) StopCoroutine(_toast);
+            Color bannerColor = Color.Lerp(areaTint, Color.white, 0.35f);
+            _toast = StartCoroutine(BannerRoutine(areaName, bannerColor, 0.85f));
+        }
+
         public void Toast(string message)
         {
             if (toastText == null) return;
             if (_toast != null) StopCoroutine(_toast);
-            _toast = StartCoroutine(ToastRoutine(message));
+            _toast = StartCoroutine(BannerRoutine(message, Theme.Yellow, 1.0f));
         }
 
-        private IEnumerator ToastRoutine(string message)
+        private IEnumerator BannerRoutine(string message, Color baseColor, float holdSeconds)
         {
             toastText.text = message;
-            Color c = toastText.color;
-            toastText.color = new Color(c.r, c.g, c.b, 1f);
-            yield return new WaitForSeconds(1.2f);
-            for (float t = 0f; t < 0.5f; t += Time.deltaTime)
+            const float fadeIn = 0.12f;
+            for (float t = 0f; t < fadeIn; t += Time.unscaledDeltaTime)
             {
-                toastText.color = new Color(c.r, c.g, c.b, 1f - t / 0.5f);
+                toastText.color = new Color(baseColor.r, baseColor.g, baseColor.b, t / fadeIn);
+                yield return null;
+            }
+            toastText.color = new Color(baseColor.r, baseColor.g, baseColor.b, 1f);
+            yield return new WaitForSecondsRealtime(holdSeconds);
+            const float fadeOut = 0.25f;
+            for (float t = 0f; t < fadeOut; t += Time.unscaledDeltaTime)
+            {
+                toastText.color = new Color(baseColor.r, baseColor.g, baseColor.b, 1f - t / fadeOut);
                 yield return null;
             }
             toastText.text = "";
-            toastText.color = new Color(c.r, c.g, c.b, 1f);
+            toastText.color = new Color(baseColor.r, baseColor.g, baseColor.b, 1f);
             _toast = null;
         }
 
@@ -384,6 +502,7 @@ namespace LaserTrace.Presentation
             if (mapScreen != null) mapScreen.Close();
             if (_hud != null) _hud.Rebuild();
             if (controlsHint != null) controlsHint.gameObject.SetActive(true);
+            _currentAreaName = "";
             DiscoverRoom();
             RefreshAll(false);
             SetPaused(false);
@@ -396,7 +515,6 @@ namespace LaserTrace.Presentation
             SceneManager.LoadScene(SceneNames.Menu);
         }
 
-        /// <summary>Checks whether a world position is inside the walkable facility bounds (see <see cref="StoryRooms"/>).</summary>
         public static bool IsInsideFacility(Vector2 pos)
         {
             return StoryRooms.Contains(pos);
