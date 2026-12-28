@@ -26,6 +26,7 @@ namespace LaserTrace.Presentation
         private Text _label;
         private bool _selectable;
         private bool _target;
+        private Color _targetColor = Theme.Orange;
         private bool _selected;
         private bool _hint;
         private bool _hover;
@@ -245,10 +246,11 @@ namespace LaserTrace.Presentation
             RefreshFrame();
         }
 
-        /// <summary>Marks a cell the laser must reach (Route it): a pulsing orange frame.</summary>
-        public void SetTarget(bool target)
+        /// <summary>Marks a cell the laser must reach (Route/Branch): a pulsing target frame.</summary>
+        public void SetTarget(bool target, Color? color = null)
         {
             _target = target;
+            _targetColor = color ?? Theme.Orange;
             RefreshFrame();
         }
 
@@ -264,6 +266,7 @@ namespace LaserTrace.Presentation
         }
 
         public bool IsTarget { get { return _target; } }
+        public Color TargetColor { get { return _targetColor; } }
         public bool HasBadge { get { return _badge.enabled; } }
 
         public void SetActivated(bool activated)
@@ -273,11 +276,11 @@ namespace LaserTrace.Presentation
             _object.sprite = ObjectVisuals.SpriteFor(Type, _teleporterIndex, activated);
         }
 
-        /// <summary>Pulses the hint frame (called every frame by the board).</summary>
+        /// <summary>Pulses the hint/target frame (called every frame by the board).</summary>
         public void SetHintPulse(float alpha)
         {
             if (_hint && _mark == CellMark.None && !_selected) _frame.color = new Color(Theme.Cyan.r, Theme.Cyan.g, Theme.Cyan.b, alpha);
-            else if (_target && _mark == CellMark.None && !_selected) _frame.color = new Color(Theme.Orange.r, Theme.Orange.g, Theme.Orange.b, alpha);
+            else if (_target && _mark == CellMark.None && !_selected) _frame.color = new Color(_targetColor.r, _targetColor.g, _targetColor.b, alpha);
         }
 
         private void RefreshFrame()
@@ -293,7 +296,7 @@ namespace LaserTrace.Presentation
             else if (_mark == CellMark.Wrong) color = Theme.Red;
             else if (_selected) color = Theme.Yellow;
             else if (_hint) color = Theme.Cyan;
-            else if (_target) color = Theme.Orange;
+            else if (_target) color = _targetColor;
             else if (_hover && _owner != null && _owner.IsClickable(this)) color = new Color(1f, 1f, 1f, 0.35f);
             else
             {

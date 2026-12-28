@@ -50,10 +50,13 @@ namespace LaserTrace.Presentation
         private Pos? _hint;
         private Func<Pos, bool> _clickFilter;
         private readonly List<Pos> _targets = new List<Pos>();
+        private bool _targetsAlternate;
 
         /// <summary>The puzzle on show (null when a bare grid was shown, as in Route it).</summary>
         public Puzzle Puzzle { get { return _puzzle; } }
         public PuzzleGrid Grid { get { return _grid; } }
+        /// <summary>True when target markers pulse out of phase ("OR" Branch panels) rather than in unison ("AND" Route panels).</summary>
+        public bool TargetsAlternate { get { return _targetsAlternate; } }
 
         /// <summary>Rebuilds the board for a new puzzle.</summary>
         public void Show(Puzzle puzzle)
@@ -81,6 +84,7 @@ namespace LaserTrace.Presentation
             _grid = grid;
             _hint = null;
             _targets.Clear();
+            _targetsAlternate = false;
             int n = grid.Size;
             Rect rect = cellsRoot.rect;
             _cellSize = Mathf.Min(rect.width, rect.height) / n;
@@ -115,17 +119,22 @@ namespace LaserTrace.Presentation
             _cellsGroup.alpha = alpha;
         }
 
-        /// <summary>Highlights the cells the laser must reach (Route it).</summary>
-        public void SetTargets(IEnumerable<Pos> targets)
+        /// <summary>
+        /// Highlights the cells the laser must reach. Route panels pulse all targets together in amber ("AND");
+        /// Branch panels pulse targets alternately in violet ("OR — pick any one").
+        /// </summary>
+        public void SetTargets(IEnumerable<Pos> targets, Color? targetColor = null, bool alternatePulse = false)
         {
             if (_cells == null) return;
             foreach (Pos p in _targets) _cells[p.Row, p.Col].SetTarget(false);
             _targets.Clear();
+            _targetsAlternate = alternatePulse;
             if (targets == null) return;
+            Color c = targetColor ?? Theme.Orange;
             foreach (Pos p in targets)
             {
                 _targets.Add(p);
-                _cells[p.Row, p.Col].SetTarget(true);
+                _cells[p.Row, p.Col].SetTarget(true, c);
             }
         }
 
@@ -186,7 +195,17 @@ namespace LaserTrace.Presentation
             if (_cells == null) return;
             float pulse = 0.45f + 0.55f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f));
             if (_hint.HasValue) _cells[_hint.Value.Row, _hint.Value.Col].SetHintPulse(pulse);
-            foreach (Pos p in _targets) _cells[p.Row, p.Col].SetHintPulse(pulse);
+            for (int i = 0; i < _targets.Count; i++)
+            {
+                Pos p = _targets[i];
+                float targetPulse = pulse;
+                if (_targetsAlternate && _targets.Count > 1)
+                {
+                    float phase = (Time.unscaledTime * 3.8f) - i * (Mathf.PI * 2f / _targets.Count);
+                    targetPulse = 0.30f + 0.70f * (0.5f + 0.5f * Mathf.Sin(phase));
+                }
+                _cells[p.Row, p.Col].SetHintPulse(targetPulse);
+            }
         }
 
         // ------------------------------------------------------------------ hidden block (Deduce it)

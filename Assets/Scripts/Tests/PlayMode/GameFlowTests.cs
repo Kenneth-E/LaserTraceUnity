@@ -864,5 +864,118 @@ namespace LaserTrace.Tests.PlayMode
             world.Player.Teleport(near.Position);
             yield return WaitUntil(() => Vector2.Distance(world.Player.Position, far.ExitPoint) < 0.4f, "carried back to the far gate");
         }
+
+        [UnityTest]
+        public IEnumerator Facility_TutorialProgression_GatesAdvancedMechanicsBehindPrimers()
+        {
+            yield return LoadScene(SceneNames.Facility);
+            var world = UnityEngine.Object.FindFirstObjectByType<StoryWorld>();
+            Assert.IsNotNull(world, "StoryWorld in scene");
+            yield return WaitUntil(() => world.IsReady, "StoryWorld is ready");
+
+            world.Progress.StartNewStory();
+            world.RefreshAll(false);
+            yield return null;
+
+            var panels = new Dictionary<string, StoryPanel>();
+            foreach (StoryPanel p in world.Panels) panels[p.panelId] = p;
+
+            var doors = new Dictionary<string, StoryDoor>();
+            foreach (StoryDoor d in UnityEngine.Object.FindObjectsByType<StoryDoor>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                doors[d.name] = d;
+
+            var sets = new Dictionary<string, StorySet>();
+            foreach (StorySet s in UnityEngine.Object.FindObjectsByType<StorySet>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                sets[s.name] = s;
+
+            Action<string[]> solveAll = ids =>
+            {
+                foreach (string id in ids) world.Progress.SolveStoryPanel(id);
+                world.RefreshAll(false);
+            };
+
+            // 1. Minute-1 Central Hub ramp: E1 -> HB1 -> HB2 -> HB3 -> H1, and H1 -> C0 -> B2.
+            Assert.IsFalse(panels["HB1"].IsPowered, "HB1 waits for E1");
+            Assert.IsFalse(panels["H1"].IsPowered, "H1 unpowered at start");
+            solveAll(new[] { "E1" });
+            Assert.IsTrue(panels["HB1"].IsPowered, "E1 powers HB1");
+            Assert.IsFalse(panels["HB2"].IsPowered, "HB2 waits for HB1");
+            Assert.IsFalse(panels["H1"].IsPowered, "H1 waits for HB1..HB3");
+
+            solveAll(new[] { "HB1", "HB2" });
+            Assert.IsTrue(panels["HB3"].IsPowered, "HB3 powered after HB2");
+            Assert.IsFalse(panels["H1"].IsPowered, "H1 still unpowered until HB3 is solved");
+
+            // Visual Route (AND) vs Branch (OR) target signifiers on HB2 vs HB3.
+            world.Screen.Open(panels["HB2"], x => { }, () => { });
+            yield return null;
+            Assert.IsFalse(world.Screen.Board.TargetsAlternate, "Route targets pulse in unison (AND)");
+            Assert.AreEqual(StoryPanel.RouteColor, world.Screen.Board.GetCell(new Pos(1, 3)).TargetColor, "Route targets use amber-orange");
+            world.Screen.Close();
+            yield return null;
+
+            world.Screen.Open(panels["HB3"], x => { }, () => { });
+            yield return null;
+            Assert.IsTrue(world.Screen.Board.TargetsAlternate, "Branch targets pulse alternately (OR)");
+            Assert.AreEqual(StoryPanel.BranchColor, world.Screen.Board.GetCell(new Pos(1, 3)).TargetColor, "Branch targets use royal violet");
+            world.Screen.Close();
+            yield return null;
+
+            solveAll(new[] { "HB3" });
+            Assert.IsTrue(sets["Set_HubPrimer"].IsComplete(world.Progress), "Set_HubPrimer complete");
+            Assert.IsTrue(panels["H1"].IsPowered, "H1 powered once HB1..HB3 are solved");
+            Assert.IsFalse(panels["C0"].IsPowered, "C0 waits for H1");
+            Assert.IsFalse(panels["B2"].IsPowered, "B2 waits for C0");
+
+            solveAll(new[] { "H1" });
+            Assert.IsTrue(panels["C0"].IsPowered, "C0 powered by H1");
+            Assert.IsFalse(panels["B2"].IsPowered, "B2 still unpowered until Rotator primer C0 is solved");
+            solveAll(new[] { "C0" });
+            Assert.IsTrue(panels["B2"].IsPowered, "B2 powered once C0 is solved");
+
+            // 2. South Gallery gating: Sleepers (including S1B) opens West One-Way Glass, while East Echoes (Door_Gallery_SleepersE + K0)
+            //    waits for BOTH Set_GallerySleepers AND Set_GalleryOneWay; Cog & Wedge Q1 waits for TW1 -> TW2 -> CR0.
+            solveAll(new[] { "M1", "M2", "S1", "S2", "S3", "S4" });
+            Assert.IsFalse(sets["Set_GallerySleepers"].IsComplete(world.Progress), "Set_GallerySleepers requires S1B too");
+            Assert.IsFalse(doors["Door_Gallery_Sleepers"].IsOpen, "West gallery door waits for S1B");
+            solveAll(new[] { "S1B" });
+            Assert.IsTrue(sets["Set_GallerySleepers"].IsComplete(world.Progress), "Set_GallerySleepers complete with S1B");
+            Assert.IsTrue(doors["Door_Gallery_Sleepers"].IsOpen, "One-Way Glass door opens after Sleepers");
+            Assert.IsFalse(doors["Door_Gallery_SleepersE"].IsOpen, "Echoes door still waits for Set_GalleryOneWay");
+            Assert.IsFalse(panels["K0"].IsPowered, "K0 still unpowered until One-Way Glass is also complete");
+
+            solveAll(new[] { "D1", "D2", "D3", "D4", "D5" });
+            Assert.IsTrue(sets["Set_GalleryOneWay"].IsComplete(world.Progress));
+            Assert.IsTrue(doors["Door_Gallery_SleepersE"].IsOpen, "Door_Gallery_SleepersE opens once both Sleepers and One-Way Glass are complete");
+            Assert.IsTrue(panels["K0"].IsPowered, "K0 powered once both Sleepers and One-Way Glass are complete");
+            Assert.IsFalse(panels["K1"].IsPowered, "K1 waits for tunnel primer K0");
+            solveAll(new[] { "K0", "K1", "K2", "K3", "K4", "K5" });
+            Assert.IsTrue(doors["Door_Gallery_Echo"].IsOpen);
+            Assert.IsTrue(panels["TW1"].IsPowered, "TW1 powered after K5");
+            Assert.IsFalse(panels["Q1"].IsPowered, "Q1 waits for Set_WedgePrimer (TW1 -> TW2 -> CR0)");
+            solveAll(new[] { "TW1", "TW2", "CR0" });
+            Assert.IsTrue(sets["Set_WedgePrimer"].IsComplete(world.Progress));
+            Assert.IsTrue(panels["Q1"].IsPowered, "Q1 powered once TW1..CR0 are solved");
+
+            // 3. Pure Prism Spoke gating: 9x9 XP1 waits for 5-panel Set_PrismPrimer (SP1 -> SP2 -> SP3 -> NC1 -> NC2).
+            solveAll(new[] { "R1", "R2", "R3", "R4" });
+            Assert.IsTrue(panels["SP1"].IsPowered, "SP1 powered once Relay is complete");
+            Assert.IsFalse(panels["XP1"].IsPowered, "XP1 unpowered until Set_PrismPrimer is complete");
+            solveAll(new[] { "SP1", "SP2", "SP3", "NC1" });
+            Assert.IsFalse(panels["XP1"].IsPowered, "XP1 still waits for NC2");
+            solveAll(new[] { "NC2" });
+            Assert.IsTrue(sets["Set_PrismPrimer"].IsComplete(world.Progress));
+            Assert.IsTrue(panels["XP1"].IsPowered, "XP1 powered once Set_PrismPrimer is complete");
+
+            // 4. Grand Finale gating: Singularity Core (Door_Star_Singularity + XC1) waits for Set_Star_SouthTriad as well as North/East sets.
+            solveAll(new[] { "XCP1", "XCP2", "XCP3", "XRP1", "XRP2", "XRP3", "XRC1", "XRC2", "XRC3" });
+            Assert.IsFalse(doors["Door_Star_Singularity"].IsOpen, "Door_Star_Singularity stays closed until Set_Star_SouthTriad is complete");
+            Assert.IsFalse(panels["XC1"].IsPowered, "XC1 stays unpowered until Set_Star_SouthTriad is complete");
+
+            solveAll(new[] { "ST1", "ST2", "ST3" });
+            Assert.IsTrue(sets["Set_Star_SouthTriad"].IsComplete(world.Progress));
+            Assert.IsTrue(doors["Door_Star_Singularity"].IsOpen, "Door_Star_Singularity opens once all 4 confluence/intersection sets are complete");
+            Assert.IsTrue(panels["XC1"].IsPowered, "XC1 powers up once Set_Star_SouthTriad is also complete");
+        }
     }
 }

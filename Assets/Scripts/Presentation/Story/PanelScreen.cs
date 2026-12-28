@@ -282,7 +282,8 @@ namespace LaserTrace.Presentation
         {
             board.Show(_route.Grid);
             board.ClickFilter = _route.CanRotate;
-            board.SetTargets(_route.Puzzle.Targets);
+            bool isBranch = _route.Puzzle.AnyTarget;
+            board.SetTargets(_route.Puzzle.Targets, isBranch ? StoryPanel.BranchColor : StoryPanel.RouteColor, isBranch);
             board.SetTappableBadges(_route.CanRotate);
         }
 
@@ -449,16 +450,24 @@ namespace LaserTrace.Presentation
             _busy = false;
 
             // Check if this first-time solve unlocks a direct next panel in the same room's sequence; if so, advance directly!
+            // World-choice or set-capstone Branch panels (e.g. H1 or HB3) close instead of jumping to an unrelated set/alcove so the
+            // player sees the newly powered door conduit sweep across the room.
             if (!ResultWasReplay && _world != null && _onSolved != null && _world.WillUnlockNextInRoom(panel))
             {
-                _onSolved(panel);
+                Action<StoryPanel> notify = _onSolved;
+                _onSolved = null;
+                notify(panel);
                 StoryPanel next = _world.NextUnsolvedInRoomSequence(panel);
-                if (next != null && next.IsPowered)
+                bool allowAdvance = panel.Kind != StoryPanelKind.Branch || (panel.set != null && next != null && next.set == panel.set);
+                if (allowAdvance && next != null && next.IsPowered)
                 {
                     _world.MovePlayerNearPanel(next);
+                    _onSolved = notify;
                     LoadPanelIntoView(next);
                     yield break;
                 }
+                Close();
+                yield break;
             }
 
             Action<StoryPanel> solved = _onSolved;

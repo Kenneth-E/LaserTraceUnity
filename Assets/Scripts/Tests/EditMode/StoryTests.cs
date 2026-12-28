@@ -352,6 +352,136 @@ namespace LaserTrace.Tests
             StoryPanelValidation h1 = check("H1");
             CollectionAssert.AreEqual(new[] { new Pos(2, 5), new Pos(4, 0), new Pos(5, 3) }, h1.Exits);   // east (right edge), west (left edge), vault (bottom edge)
             Assert.AreEqual(1, h1.Par);
+
+            // Progression micro-primers (Hub onboarding, Wall/Sleeper falsifier, Pipe pass, Wedge/Counter-Cog, Splitter & Non-Convex Cutouts).
+            CollectionAssert.AreEqual(new[] { new Pos(1, 3) }, check("HB1").Exits);
+            Assert.AreEqual(1, check("HB2").Par);
+            StoryPanelValidation hb3 = check("HB3");
+            CollectionAssert.AreEqual(new[] { new Pos(1, 3), new Pos(2, 0) }, hb3.Exits);
+            Assert.AreEqual(1, hb3.Par);
+            CollectionAssert.AreEqual(new[] { new Pos(2, 0) }, check("C0").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(4, 2) }, check("S1B").Exits);
+            Assert.AreEqual(1, check("K0").Par);
+            Assert.AreEqual(1, check("TW1").Par);
+            CollectionAssert.AreEqual(new[] { new Pos(1, 4) }, check("TW2").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(2, 4) }, check("CR0").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(2, 0), new Pos(2, 4) }, check("SP1").Exits);
+            Assert.AreEqual(1, check("SP2").Par);
+            CollectionAssert.AreEqual(new[] { new Pos(0, 3), new Pos(4, 1) }, check("SP2").Exits);
+            Assert.AreEqual(1, check("SP3").Par);
+            CollectionAssert.AreEqual(new[] { new Pos(0, 3), new Pos(2, 0) }, check("SP3").Exits);
+            CollectionAssert.AreEqual(new[] { new Pos(1, 3) }, check("NC1").Exits);
+            Assert.AreEqual(1, check("NC2").Par);
+            CollectionAssert.AreEqual(new[] { new Pos(3, 2) }, check("NC2").Exits);
+        }
+
+        [Test]
+        public void TutorialPrimers_FalsifyNaiveGuesses_AndIsolateEachMechanic()
+        {
+            Func<string, StoryPanelSpec> specOf = id =>
+            {
+                foreach (StoryStarterPanel p in StoryStarter.Panels) if (p.Id == id) return p.ToSpec();
+                throw new ArgumentException("Unknown starter panel: " + id);
+            };
+
+            // 1. HB3 (4x4 pure-mirror Branch intro): 0 taps misses all exits; exit 0 and exit 1 are each reachable in 1 tap.
+            RoutePuzzle hb3 = specOf("HB3").CreateRoute();
+            Assert.IsTrue(hb3.AnyTarget, "HB3 is a Branch (OR) puzzle");
+            CollectionAssert.AreEqual(new[] { new Pos(1, 3), new Pos(2, 0) }, hb3.Targets);
+
+            var hb3Zero = new RouteRound(hb3);
+            SimulationResult hb3ZeroShot = hb3Zero.Fire();
+            Assert.IsTrue(hb3ZeroShot.IsValid);
+            Assert.IsFalse(hb3Zero.IsSolved, "HB3 at 0 taps exits through unmarked (0,1)");
+            Assert.AreEqual(-1, hb3Zero.ChosenTarget);
+
+            var hb3ToExit0 = new RouteRound(hb3);
+            Assert.IsTrue(hb3ToExit0.Rotate(new Pos(1, 2)));
+            hb3ToExit0.Fire();
+            Assert.IsTrue(hb3ToExit0.IsSolved, "HB3 reaches exit 0 in 1 tap");
+            Assert.AreEqual(1, hb3ToExit0.Moves);
+            Assert.AreEqual(0, hb3ToExit0.ChosenTarget);
+
+            var hb3ToExit1 = new RouteRound(hb3);
+            Assert.IsTrue(hb3ToExit1.Rotate(new Pos(1, 1)));
+            hb3ToExit1.Fire();
+            Assert.IsTrue(hb3ToExit1.IsSolved, "HB3 reaches exit 1 in 1 tap");
+            Assert.AreEqual(1, hb3ToExit1.Moves);
+            Assert.AreEqual(1, hb3ToExit1.ChosenTarget);
+
+            // 2. K0 (Echoes tunnel primer): 0 taps bounces 180 deg off flat side of '-' back into entry; 1 tap turns '-' -> '|' to glide through.
+            var k0 = new RouteRound(specOf("K0").CreateRoute());
+            SimulationResult k0Zero = k0.Fire();
+            Assert.IsFalse(k0Zero.IsValid, "K0 at 0 taps must fail by returning to entry");
+            Assert.IsFalse(k0.IsSolved);
+            Assert.AreEqual(1, k0Zero.LeafBeams.Count);
+            Assert.AreEqual(BeamEnd.ReturnedToEntry, k0Zero.LeafBeams[0].End);
+            Assert.IsTrue(k0.Rotate(new Pos(1, 1)));
+            SimulationResult k0Solved = k0.Fire();
+            Assert.IsTrue(k0Solved.IsValid);
+            Assert.IsTrue(k0.IsSolved, "K0 solves in 1 tap once tunnel aligns axially");
+
+            // 3. TW1 (TriangleBumper flat vs diagonal primer): 0 taps bounces 180 deg off flat bottom of Tbl back into entry; 1 tap -> Ttl diagonal.
+            var tw1 = new RouteRound(specOf("TW1").CreateRoute());
+            SimulationResult tw1Zero = tw1.Fire();
+            Assert.IsFalse(tw1Zero.IsValid, "TW1 at 0 taps must fail by bouncing 180 deg off flat wedge face back into entry");
+            Assert.IsFalse(tw1.IsSolved);
+            Assert.AreEqual(1, tw1Zero.LeafBeams.Count);
+            Assert.AreEqual(BeamEnd.ReturnedToEntry, tw1Zero.LeafBeams[0].End);
+            Assert.IsTrue(tw1.Rotate(new Pos(1, 1)));
+            SimulationResult tw1Solved = tw1.Fire();
+            Assert.IsTrue(tw1Solved.IsValid);
+            Assert.IsTrue(tw1.IsSolved, "TW1 solves in 1 tap on Ttl diagonal");
+
+            // 4. SP2 (Splitter dual-target AND Route primer): 0 taps is a valid split that hits ONLY 1 of 2 X targets (and therefore fails!).
+            var sp2 = new RouteRound(specOf("SP2").CreateRoute());
+            Assert.IsFalse(sp2.Puzzle.AnyTarget, "SP2 is a Route (AND) puzzle requiring both X targets");
+            Assert.AreEqual(2, sp2.Puzzle.Targets.Count);
+            SimulationResult sp2Zero = sp2.Fire();
+            Assert.IsTrue(sp2Zero.IsValid, "SP2 at 0 taps exits cleanly without overloading");
+            Assert.AreEqual(2, sp2Zero.Exits.Count);
+            int sp2ZeroTargetHits = 0;
+            foreach (Pos exit in sp2Zero.Exits)
+                for (int i = 0; i < sp2.Puzzle.Targets.Count; i++)
+                    if (sp2.Puzzle.Targets[i] == exit) sp2ZeroTargetHits++;
+            Assert.AreEqual(1, sp2ZeroTargetHits, "SP2 at 0 taps hits exactly 1 of the 2 required X targets");
+            Assert.IsFalse(sp2.IsSolved, "hitting 1 of 2 targets must NOT solve a Route panel");
+            Assert.IsTrue(sp2.Rotate(new Pos(2, 3)));
+            sp2.Fire();
+            Assert.IsTrue(sp2.IsSolved, "SP2 solves in 1 tap when both branches hit their X targets simultaneously");
+
+            // 5. SP3 (Splitter overload primer): 0 taps loops the right branch back into S^ and triggers BeamEnd.SplitterReused.
+            var sp3 = new RouteRound(specOf("SP3").CreateRoute());
+            SimulationResult sp3Zero = sp3.Fire();
+            Assert.IsFalse(sp3Zero.IsValid, "SP3 at 0 taps must fail due to splitter reuse");
+            Assert.IsFalse(sp3.IsSolved);
+            bool sawSplitterReused = false;
+            foreach (Beam leaf in sp3Zero.LeafBeams)
+                if (leaf.End == BeamEnd.SplitterReused) sawSplitterReused = true;
+            Assert.IsTrue(sawSplitterReused, "SP3 at 0 taps must report BeamEnd.SplitterReused");
+            Assert.IsTrue(sp3.Rotate(new Pos(2, 3)));
+            sp3.Fire();
+            Assert.IsTrue(sp3.IsSolved, "SP3 solves in 1 tap once the loop back into S^ is broken");
+
+            // 6. Predict micro-primers falsify naive mental models (C0 rotator, S1B wall+sleeper wake, TW2 glass vs steel, CR0 counter-cog, NC1/NC2 inner edges).
+            Puzzle c0 = specOf("C0").CreatePredict();
+            Assert.AreEqual(1, c0.Solution.Rotations, "C0 triggers clockwise rotator before hitting mirror");
+            CollectionAssert.AreEqual(new[] { new Pos(2, 0) }, c0.Exits, "C0 exits left (falsifies unrotated '\\' exiting right)");
+
+            Puzzle s1b = specOf("S1B").CreatePredict();
+            CollectionAssert.AreEqual(new[] { new Pos(4, 2) }, s1b.Exits, "S1B bounces 180 deg off '#' and deflects Down off newly woken 'a/'");
+
+            Puzzle tw2 = specOf("TW2").CreatePredict();
+            CollectionAssert.AreEqual(new[] { new Pos(1, 4) }, tw2.Exits, "TW2 contrasts Dtl window pass-through with Ttl flat 180 deg bounce");
+
+            Puzzle cr0 = specOf("CR0").CreatePredict();
+            Assert.AreEqual(-1, cr0.Solution.Rotations, "CR0 triggers counter-clockwise rotator (-1 quarter turn)");
+            CollectionAssert.AreEqual(new[] { new Pos(2, 4) }, cr0.Exits, "CR0 turns Dtl -> Dbl -> Right (contrasting clockwise R -> Dtr -> straight Down)");
+
+            Puzzle nc1 = specOf("NC1").CreatePredict();
+            Assert.IsTrue(nc1.Grid.IsEdge(new Pos(1, 3)) && !nc1.Grid.IsCorner(new Pos(1, 3)), "NC1 void notch creates selectable inner edge at (1,3)");
+            RoutePuzzle nc2 = specOf("NC2").CreateRoute();
+            Assert.IsTrue(nc2.Start.IsEdge(new Pos(3, 2)) && !nc2.Start.IsCorner(new Pos(3, 2)), "NC2 center void creates inner courtyard-rim target at (3,2)");
         }
     }
 
