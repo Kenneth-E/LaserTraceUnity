@@ -357,6 +357,21 @@ namespace LaserTrace.Core
             return true;
         }
 
+        public bool HasSeenStoryDemo(string panelId)
+        {
+            return !string.IsNullOrEmpty(panelId) && Data.StoryDemosSeen.Contains(panelId);
+        }
+
+        /// <summary>Remembers that a panel's first-time intro demo has played. Returns true if it was new.</summary>
+        public bool MarkStoryDemoSeen(string panelId)
+        {
+            if (string.IsNullOrEmpty(panelId)) return false;
+            if (!Data.StoryDemosSeen.Add(panelId)) return false;
+            Data.StoryStarted = true;
+            Save();
+            return true;
+        }
+
         public bool IsStorySolved(string panelId)
         {
             return !string.IsNullOrEmpty(panelId) && Data.StorySolved.Contains(panelId);
@@ -371,6 +386,7 @@ namespace LaserTrace.Core
             Data.StoryBest.Clear();
             Data.StoryVisited.Clear();
             Data.StoryFound.Clear();
+            Data.StoryDemosSeen.Clear();
             Data.StoryHasPosition = false;
             Save();
         }

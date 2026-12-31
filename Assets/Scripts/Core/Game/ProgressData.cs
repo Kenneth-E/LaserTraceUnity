@@ -47,6 +47,8 @@ namespace LaserTrace.Core
         public readonly HashSet<string> StoryVisited = new HashSet<string>();
         /// <summary>Story mode: ids of the prism shards the player has picked up.</summary>
         public readonly HashSet<string> StoryFound = new HashSet<string>();
+        /// <summary>Story mode: ids of tutorial panels whose first-time intro demo has already auto-played.</summary>
+        public readonly HashSet<string> StoryDemosSeen = new HashSet<string>();
 
         public string ToJson()
         {
@@ -99,6 +101,9 @@ namespace LaserTrace.Core
             var found = new List<string>(StoryFound);
             found.Sort(StringComparer.Ordinal);
             story["found"] = found;
+            var demos = new List<string>(StoryDemosSeen);
+            demos.Sort(StringComparer.Ordinal);
+            story["demosSeen"] = demos;
             if (StoryHasPosition)
             {
                 story["x"] = StoryX;
@@ -152,6 +157,11 @@ namespace LaserTrace.Core
                 if (foundList != null)
                     foreach (object id in foundList)
                         if (id is string && ((string)id).Length > 0) data.StoryFound.Add((string)id);
+                object demosNode;
+                var demosList = story.TryGetValue("demosSeen", out demosNode) ? demosNode as List<object> : null;
+                if (demosList != null)
+                    foreach (object id in demosList)
+                        if (id is string && ((string)id).Length > 0) data.StoryDemosSeen.Add((string)id);
                 object x, y;
                 if (story.TryGetValue("x", out x) && x is double && story.TryGetValue("y", out y) && y is double)
                 {

@@ -51,6 +51,7 @@ namespace LaserTrace.Presentation
 
         private Button _prevPanelButton;
         private Button _nextPanelButton;
+        private Button _demoButton;
 
         /// <summary>For Branch panels, the 0-based exit chosen by the shot that just solved the panel (-1 otherwise). Valid inside the solved callback.</summary>
         public int ResultChoice { get; private set; }
@@ -89,6 +90,7 @@ namespace LaserTrace.Presentation
             UiFactory.SetOnClick(clearButton, ClearOrReset);
             UiFactory.SetOnClick(closeButton, Close);
             EnsureSequenceNavButtons();
+            EnsureDemoButton();
             if (board != null) board.CellClicked += OnCellClicked;
         }
 
@@ -98,6 +100,73 @@ namespace LaserTrace.Presentation
             Transform parent = root.transform;
             _prevPanelButton = MakeSideNavButton(parent, "PrevPanelButton", new Vector2(-478f, 10f), 180f, () => StepSequence(-1));
             _nextPanelButton = MakeSideNavButton(parent, "NextPanelButton", new Vector2(478f, 10f), 0f, () => StepSequence(1));
+        }
+
+        private void EnsureDemoButton()
+        {
+            if (root == null || _demoButton != null) return;
+            Text label;
+            _demoButton = UiFactory.MakeButton(root.transform, "DemoButton", "", null, 20, Theme.ButtonGrey, new Vector2(0.5f, 0.5f), new Vector2(-900f, 500f), new Vector2(56f, 56f), out label);
+            if (label != null) Destroy(label.gameObject);
+            RectTransform iconRt = UiFactory.Place(UiFactory.Create("Icon", _demoButton.transform), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(32f, 32f));
+            UiFactory.AddImage(iconRt, Color.white, ProceduralSprites.IconHint);
+            UiFactory.SetOnClick(_demoButton, () => ReplayDemo());
+            _demoButton.gameObject.SetActive(false);
+        }
+
+        /// <summary>Plays the wordless demo for the open panel again (only for panels that introduce a mechanic).</summary>
+        public void ReplayDemo()
+        {
+            if (!IsOpen || _busy || _readOnly || _panel == null || !StoryDemos.Has(_panel.panelId)) return;
+            StartCoroutine(DemoRoutine(_panel));
+        }
+
+        /// <summary>
+        /// Demonstrates the panel on its real board with the answer given: Predict panels light the right exit and fire the laser;
+        /// Route/Branch panels tap the needed pieces, then fire. The board is then reset for the player.
+        /// </summary>
+        private IEnumerator DemoRoutine(StoryPanel panel)
+        {
+            _busy = true;
+            HideFeedback();
+            yield return new WaitForSecondsRealtime(0.55f);
+            if (_panel != panel) yield break;
+
+            if (_predictPuzzle != null && _route == null)
+            {
+                board.SetSelection(_predictPuzzle.Exits);
+                SoundPlayer.PlayTick(true);
+                yield return new WaitForSecondsRealtime(0.5f);
+                yield return board.PlayLaser(new AnswerResult(true, _predictPuzzle.Exits, _predictPuzzle.Exits));
+                yield return new WaitForSecondsRealtime(0.9f);
+                if (_panel != panel) yield break;
+                StartPredict();
+            }
+            else if (_route != null)
+            {
+                RoutePuzzle puzzle = _route.Puzzle;
+                var demo = new RouteRound(puzzle);
+                foreach (Pos p in puzzle.Scrambled)
+                {
+                    int guard = 0;
+                    while (demo.Grid[p].Orientation != puzzle.Solution[p].Orientation && guard++ < 4)
+                    {
+                        if (!demo.Rotate(p)) break;
+                        board.GetCell(p).RotateClockwise();
+                        SoundPlayer.PlayTap();
+                        yield return new WaitForSecondsRealtime(0.45f);
+                    }
+                }
+                yield return new WaitForSecondsRealtime(0.3f);
+                SimulationResult shot = demo.Fire();
+                yield return board.PlayShot(shot, puzzle.Targets);
+                yield return new WaitForSecondsRealtime(0.9f);
+                if (_panel != panel) yield break;
+                ShowRouteBoard();
+            }
+            _busy = false;
+            _statusSignature = "";
+            RefreshControls();
         }
 
         private static Button MakeSideNavButton(Transform parent, string name, Vector2 pos, float iconAngle, Action onClick)
@@ -190,6 +259,11 @@ namespace LaserTrace.Presentation
                 ShowRouteBoard();
             }
             board.PlayIntro();
+            if (StoryDemos.Has(panel.panelId) && !panel.IsSolved && GameContext.Progress != null && !GameContext.Progress.HasSeenStoryDemo(panel.panelId))
+            {
+                GameContext.Progress.MarkStoryDemoSeen(panel.panelId);
+                StartCoroutine(DemoRoutine(panel));
+            }
             if (confirmIcon != null) confirmIcon.sprite = _route != null ? ProceduralSprites.IconPlay : ProceduralSprites.IconCheck;
             if (clearIcon != null) clearIcon.sprite = ProceduralSprites.RotatorCounter;
             RefreshControls();
@@ -590,6 +664,12 @@ namespace LaserTrace.Presentation
         {
             if (!IsOpen || _panel == null) return;
             if (closeButton != null) closeButton.interactable = !_busy;
+            if (_demoButton != null)
+            {
+                bool hasDemo = StoryDemos.Has(_panel.panelId);
+                _demoButton.gameObject.SetActive(hasDemo);
+                _demoButton.interactable = hasDemo && !_busy && !_readOnly;
+            }
             if (hintButton != null) hintButton.gameObject.SetActive(false);
 
             StoryPanel prev = GetAdjacentPanel(-1);
