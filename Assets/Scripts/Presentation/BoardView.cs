@@ -58,6 +58,13 @@ namespace LaserTrace.Presentation
         /// <summary>True when target markers pulse out of phase ("OR" Branch panels) rather than in unison ("AND" Route panels).</summary>
         public bool TargetsAlternate { get { return _targetsAlternate; } }
 
+        /// <summary>Wires the layers when the view is created in code instead of by the scene builder.</summary>
+        public void Configure(RectTransform cells, RectTransform laser)
+        {
+            cellsRoot = cells;
+            laserRoot = laser;
+        }
+
         /// <summary>Rebuilds the board for a new puzzle.</summary>
         public void Show(Puzzle puzzle)
         {

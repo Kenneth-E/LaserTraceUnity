@@ -67,6 +67,31 @@ namespace LaserTrace.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator PlaceItScreenshots()
+        {
+            for (int l = 1; l <= PlaceLevels.Count; l++) PlayerPrefs.DeleteKey("place.stars." + l);
+            yield return Load(SceneNames.Menu);
+            yield return Shot("40_menu_place_button");
+            foreach (Canvas c in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None)) c.gameObject.SetActive(false); // the shot helper flattens sort orders
+            PlaceScreen screen = PlaceScreen.Open(null, 12);
+            yield return null;
+            yield return null;
+            yield return Shot("41_place_empty");
+            PlaceDriver.SolveWithDrags(screen, 2);
+            yield return null;
+            yield return Shot("42_place_partial");
+            PlaceDriver.SolveWithDrags(screen);
+            yield return null;
+            screen.Fire();
+            yield return new WaitForSeconds(1.2f);
+            yield return Shot("43_place_firing");
+            yield return new WaitUntil(() => !screen.IsBusy);
+            yield return Shot("44_place_solved");
+            UnityEngine.Object.Destroy(screen.gameObject);
+            for (int l = 1; l <= PlaceLevels.Count; l++) PlayerPrefs.DeleteKey("place.stars." + l);
+        }
+
+        [UnityTest]
         public IEnumerator StoryScreenshots()
         {
             // 1. Menu

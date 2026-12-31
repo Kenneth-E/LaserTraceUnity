@@ -81,6 +81,7 @@ namespace LaserTrace.Presentation
             UiFactory.SetOnClick(challengeButton, StartChallenge);
             UiFactory.SetOnClick(quitButton, Quit);
             ConfigureLevelEditorButton();
+            ConfigurePlaceButton();
             UiFactory.SetOnClick(unlockAllButton, ToggleUnlockAll);
             UiFactory.SetOnClick(soundButton, SoundPlayer.Toggle);
             SoundPlayer.Changed += RefreshSoundLabel;
@@ -275,6 +276,21 @@ namespace LaserTrace.Presentation
         {
             GameContext.StartChallenge();
             SceneManager.LoadScene(SceneNames.Game);
+        }
+
+        /// <summary>"Place it": drag objects from a bag into highlighted slots. Built in code so it needs no scene rebuild.</summary>
+        private void ConfigurePlaceButton()
+        {
+            if (mainPanel == null || mainPanel.transform.Find("PlaceButton") != null) return;
+            Text label;
+            Button place = UiFactory.MakeButton(mainPanel.transform, "PlaceButton", "PLACE IT", font != null ? font : UiFactory.FallbackFont(), 28,
+                new Color(0.10f, 0.50f, 0.46f, 1f), new Vector2(0f, 1f), new Vector2(40f, -40f), new Vector2(340f, 64f), out label);
+            ((RectTransform)place.transform).pivot = new Vector2(0f, 1f);
+            UiFactory.SetOnClick(place, () =>
+            {
+                mainPanel.SetActive(false);
+                PlaceScreen.Open(() => ShowMain());
+            });
         }
 
         private void ConfigureLevelEditorButton()
