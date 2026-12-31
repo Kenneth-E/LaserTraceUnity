@@ -128,7 +128,7 @@ namespace LaserTrace.Tests.PlayMode
             yield return Shot("4_facility_door_opened");
 
             // 5. Walk player through opened door into Central Hub
-            world.Player.Teleport(new Vector2(0f, 6f));
+            world.Player.Teleport(new Vector2(0f, 4.6f)); // in front of the hub's central pillar
             Find<CameraFollow>("Main Camera").SnapToTarget();
             yield return null;
             yield return Shot("5_facility_hub");
@@ -149,7 +149,7 @@ namespace LaserTrace.Tests.PlayMode
             world.Progress.SolveStoryPanel("H1");
             world.Progress.SetStoryChoice("H1", 2);
             world.RefreshAll(false);
-            world.Player.Teleport(new Vector2(0f, 7.5f));
+            world.Player.Teleport(new Vector2(2.2f, 6.0f)); // beside the hub pillar (it occupies x -1.3..1.3, y 6.2..8.8)
             Find<CameraFollow>("Main Camera").SnapToTarget();
             yield return null;
             yield return Shot("8_hub_branch_panel");
@@ -184,7 +184,7 @@ namespace LaserTrace.Tests.PlayMode
             yield return Shot("22_shard_flying");
             yield return new WaitForSecondsRealtime(1.2f);
             yield return Shot("23_shard_slot");
-            world.Player.Teleport(new Vector2(-4f, 8.5f));
+            world.Player.Teleport(new Vector2(-4.5f, 9.2f));
             Find<CameraFollow>("Main Camera").SnapToTarget();
             yield return new WaitForSecondsRealtime(2.5f);
             yield return Shot("24_spectrum_wall");

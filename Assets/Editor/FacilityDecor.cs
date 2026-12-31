@@ -278,7 +278,8 @@ namespace LaserTrace.EditorTools
             var avoid = new List<Bounds>();
             foreach (Transform t in env)
             {
-                if (!(t.name.StartsWith("Cable_") || t.name.StartsWith("Door_"))) continue;
+                bool structure = t.name.StartsWith("Wall_") && (t.name.Contains("_Block") || t.name.Contains("_Pillar") || t.name.Contains("_Div") || t.name.Contains("_Alc_"));
+                if (!(structure || t.name.StartsWith("Aha_") || t.name.StartsWith("Window_") || t.name.StartsWith("Cable_") || t.name.StartsWith("Door_") || t.name == FacilitySetVisuals.RootName)) continue;
                 foreach (Renderer r in t.GetComponentsInChildren<Renderer>(true)) avoid.Add(r.bounds);
             }
             foreach (StoryPanel p in env.GetComponentsInChildren<StoryPanel>(true))
